@@ -60,7 +60,7 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
           <div
             key={entry.path}
             ref={isSelected ? selectedRef : null}
-            className={`flex items-center px-3 py-1.5 gap-2 text-sm cursor-pointer ${isSelected
+            className={`flex items-center px-3 py-1 gap-2 text-sm cursor-pointer ${isSelected
                 ? "bg-blue-600/80 text-white"
                 : "text-zinc-300 hover:bg-zinc-800/40"
               }`}
