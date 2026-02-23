@@ -13,3 +13,21 @@ body {
      ネイティブVibrancy層がコーナーに透けないようにする) */
   border-radius: 12px;
 }
+
+/* Match scrollbar to the app's dark/transparent theme instead of using the OS default white track (OSデフォルトの白いトラックを避け、アプリのダーク透過テーマに合わせる) */
+::-webkit-scrollbar {
+  width: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(161, 161, 170, 0.3); /* zinc-400 at low opacity */
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(161, 161, 170, 0.5);
+}
