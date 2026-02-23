@@ -16,6 +16,8 @@ function App() {
     goUp,
     openSelected,
     isLoading,
+    parentEntries,
+    parentSelectedIndex,
   } = useFileState();
 
   useKeybindings({
@@ -52,8 +54,20 @@ function App() {
   return (
     <div className="flex flex-col h-screen bg-zinc-900/5 text-zinc-100 font-mono select-none rounded-xl overflow-hidden">
       <div className="flex flex-1 overflow-hidden">
+        {/* Parent directory column — keyboard inactive, click navigates into that directory */}
+        <ColumnView
+          flexClass="flex-[3]"
+          isActive={false}
+          entries={parentEntries}
+          selectedIndex={parentSelectedIndex}
+          onSelect={() => {}}
+          onNavigate={(entry) => { if (entry.is_dir) navigate(entry.path); }}
+          isLoading={false}
+        />
+        {/* Active directory column */}
         <ColumnView
           ref={columnViewRef}
+          flexClass="flex-[4]"
           entries={entries}
           selectedIndex={selectedIndex}
           onSelect={setSelectedIndex}
@@ -63,7 +77,7 @@ function App() {
           }}
           isLoading={isLoading}
         />
-        <Preview entry={selectedEntry} />
+        <Preview entry={selectedEntry} className="flex-[3]" />
       </div>
     </div>
   );

@@ -7,6 +7,8 @@ interface Props {
   onSelect: (index: number) => void;
   onNavigate: (entry: FileEntry) => void;
   isLoading: boolean;
+  flexClass?: string;  // Overrides the flex sizing of the root div; defaults to "flex-1"
+  isActive?: boolean;  // When false, highlights use zinc instead of blue to show the column is not focused
 }
 
 function formatSize(bytes: number): string {
@@ -22,6 +24,8 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
   onSelect,
   onNavigate,
   isLoading,
+  flexClass,
+  isActive,
 }, ref) {
   const selectedRef = useRef<HTMLDivElement>(null);
   const prevEntriesRef = useRef(entries);
@@ -35,7 +39,7 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
 
   if (isLoading) {
     return (
-      <div className="flex-1 flex items-center justify-center text-zinc-500 text-sm">
+      <div className={`${flexClass ?? "flex-1"} flex items-center justify-center text-zinc-500 text-sm`}>
         Loading…
       </div>
     );
@@ -43,7 +47,7 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
 
   if (entries.length === 0) {
     return (
-      <div className="flex-1 flex items-center justify-center text-zinc-500 text-sm">
+      <div className={`${flexClass ?? "flex-1"} flex items-center justify-center text-zinc-500 text-sm`}>
         Empty directory
       </div>
     );
@@ -53,15 +57,19 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
     // tabIndex allows this div to receive DOM focus so keyboard state is clear
     // outline-none suppresses the browser's default focus ring
     // (tabIndexでDOMフォーカスを受け取れるようにし、outline-noneでデフォルトのフォーカスリングを非表示にする)
-    <div ref={ref} tabIndex={-1} className="flex-1 overflow-y-auto border-r border-zinc-700/50 outline-none">
+    <div ref={ref} tabIndex={-1} className={`${flexClass ?? "flex-1"} overflow-y-auto border-r border-zinc-700/50 outline-none`}>
       {entries.map((entry, index) => {
         const isSelected = index === selectedIndex;
+        // Inactive columns use zinc highlight so the active column's blue stands out clearly
+        const selectedBg = isActive !== false
+          ? "bg-blue-600/80 text-white"
+          : "bg-zinc-700/60 text-zinc-300";
         return (
           <div
             key={entry.path}
             ref={isSelected ? selectedRef : null}
             className={`flex items-center px-3 py-1 gap-2 text-sm cursor-pointer ${isSelected
-                ? "bg-blue-600/80 text-white"
+                ? selectedBg
                 : "text-zinc-300 hover:bg-zinc-800/40"
               }`}
             onClick={() => onSelect(index)}
@@ -72,9 +80,9 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
             </span>
             <span className="flex-1 truncate">{entry.name}</span>
             {entry.is_dir ? (
-              <span className={isSelected ? "text-blue-200" : "text-zinc-600"}>›</span>
+              <span className={isSelected ? (isActive !== false ? "text-blue-200" : "text-zinc-400") : "text-zinc-600"}>›</span>
             ) : (
-              <span className={`text-xs shrink-0 ${isSelected ? "text-blue-200" : "text-zinc-500"}`}>
+              <span className={`text-xs shrink-0 ${isSelected ? (isActive !== false ? "text-blue-200" : "text-zinc-400") : "text-zinc-500"}`}>
                 {formatSize(entry.size)}
               </span>
             )}

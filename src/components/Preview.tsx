@@ -2,6 +2,7 @@ import type { FileEntry } from "../types";
 
 interface Props {
   entry: FileEntry | null;
+  className?: string;  // Controls width/flex of the panel; defaults to "w-64"
 }
 
 function formatDate(timestamp: number): string {
@@ -21,17 +22,17 @@ function formatSize(bytes: number): string {
   return `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`;
 }
 
-export default function Preview({ entry }: Props) {
+export default function Preview({ entry, className }: Props) {
   if (!entry) {
     return (
-      <div className="w-64 flex items-center justify-center text-zinc-600 text-sm border-l border-zinc-700/50">
+      <div className={`${className ?? "w-64"} flex items-center justify-center text-zinc-600 text-sm border-l border-zinc-700/50`}>
         No selection
       </div>
     );
   }
 
   return (
-    <div className="w-64 p-4 text-sm border-l border-zinc-700/50 overflow-y-auto">
+    <div className={`${className ?? "w-64"} p-4 text-sm border-l border-zinc-700/50 overflow-y-auto`}>
       <div className="text-3xl mb-3">{entry.is_dir ? "📁" : "📄"}</div>
       <div className="font-semibold text-zinc-100 mb-4 break-all">{entry.name}</div>
 

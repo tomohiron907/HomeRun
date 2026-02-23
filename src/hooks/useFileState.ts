@@ -7,6 +7,8 @@ export function useFileState() {
   const [entries, setEntries] = useState<FileEntry[]>([]);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
+  const [parentEntries, setParentEntries] = useState<FileEntry[]>([]);
+  const [parentSelectedIndex, setParentSelectedIndex] = useState(0);
 
   const loadDir = useCallback(async (path: string, focusName?: string) => {
     setIsLoading(true);
@@ -27,6 +29,28 @@ export function useFileState() {
       setIsLoading(false);
     }
   }, []);
+
+  // Sync the parent column whenever the active directory changes
+  useEffect(() => {
+    const parts = currentPath.split("/").filter(Boolean);
+    const currentDirName = parts[parts.length - 1];
+    const parentPath = parts.length > 0 ? "/" + parts.slice(0, -1).join("/") : null;
+
+    // At root there is no parent, so clear the column
+    if (!parentPath) {
+      setParentEntries([]);
+      setParentSelectedIndex(0);
+      return;
+    }
+
+    invoke<FileEntry[]>("list_dir", { path: parentPath })
+      .then((result) => {
+        setParentEntries(result);
+        const idx = result.findIndex((e) => e.name === currentDirName);
+        setParentSelectedIndex(idx >= 0 ? idx : 0);
+      })
+      .catch(() => setParentEntries([]));
+  }, [currentPath]);
 
   // Start in the user's home directory instead of "/" for a friendlier default
   useEffect(() => {
@@ -75,5 +99,7 @@ export function useFileState() {
     goUp,
     openSelected,
     isLoading,
+    parentEntries,
+    parentSelectedIndex,
   };
 }
