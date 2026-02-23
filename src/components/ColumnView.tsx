@@ -24,11 +24,14 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
   isLoading,
 }, ref) {
   const selectedRef = useRef<HTMLDivElement>(null);
+  const prevEntriesRef = useRef(entries);
 
-  // Keep the selected row visible without jarring full-page scrolls
+  // Center on directory change; use "nearest" for in-list j/k movement to avoid jarring jumps
   useEffect(() => {
-    selectedRef.current?.scrollIntoView({ block: "nearest" });
-  }, [selectedIndex]);
+    const dirChanged = prevEntriesRef.current !== entries;
+    prevEntriesRef.current = entries;
+    selectedRef.current?.scrollIntoView({ block: dirChanged ? "center" : "nearest" });
+  }, [selectedIndex, entries]);
 
   if (isLoading) {
     return (

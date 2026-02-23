@@ -8,12 +8,18 @@ export function useFileState() {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
 
-  const loadDir = useCallback(async (path: string) => {
+  const loadDir = useCallback(async (path: string, focusName?: string) => {
     setIsLoading(true);
     try {
       const result = await invoke<FileEntry[]>("list_dir", { path });
       setEntries(result);
-      setSelectedIndex(0);
+      // When going up, restore cursor to the directory we came from instead of top
+      if (focusName) {
+        const idx = result.findIndex((e) => e.name === focusName);
+        setSelectedIndex(idx >= 0 ? idx : 0);
+      } else {
+        setSelectedIndex(0);
+      }
     } catch (err) {
       console.error("Failed to list directory:", err);
       setEntries([]);
@@ -44,11 +50,13 @@ export function useFileState() {
   );
 
   const goUp = useCallback(() => {
-    // Split on "/" and drop the last segment; guard against going above root
+    // Preserve the child directory name so the cursor can be restored to it after going up
     const parts = currentPath.split("/").filter(Boolean);
+    const childName = parts.at(-1);
     const parent = parts.length > 0 ? "/" + parts.slice(0, -1).join("/") : "/";
-    navigate(parent || "/");
-  }, [currentPath, navigate]);
+    setCurrentPath(parent || "/");
+    void loadDir(parent || "/", childName);
+  }, [currentPath, loadDir]);
 
   const openSelected = useCallback(async (path: string) => {
     try {
