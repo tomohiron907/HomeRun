@@ -1,30 +1,24 @@
-import { useState, useRef, useEffect } from "react";
+import { useRef, useEffect } from "react";
 import { listen } from "@tauri-apps/api/event";
 import ColumnView from "./components/ColumnView";
-import SearchBar from "./components/SearchBar";
 import Preview from "./components/Preview";
 import { useFileState } from "./hooks/useFileState";
 import { useKeybindings } from "./hooks/useKeybindings";
 
 function App() {
-  const searchBarRef = useRef<HTMLInputElement>(null);
   const columnViewRef = useRef<HTMLDivElement>(null);
-  const [isSearchFocused, setIsSearchFocused] = useState(false);
 
   const {
-    currentPath,
     entries,
     selectedIndex,
     setSelectedIndex,
     navigate,
     goUp,
     openSelected,
-    search,
     isLoading,
   } = useFileState();
 
   useKeybindings({
-    isSearchFocused,
     selectedIndex,
     entriesCount: entries.length,
     setSelectedIndex,
@@ -35,7 +29,6 @@ function App() {
       else openSelected(entry.path);
     },
     goUp,
-    focusSearch: () => searchBarRef.current?.focus(),
     openSelected: () => {
       const entry = entries[selectedIndex];
       if (entry) openSelected(entry.path);
@@ -58,12 +51,6 @@ function App() {
 
   return (
     <div className="flex flex-col h-screen bg-zinc-900/5 text-zinc-100 font-mono select-none rounded-xl overflow-hidden">
-      <SearchBar
-        ref={searchBarRef}
-        onSearch={search}
-        onFocusChange={setIsSearchFocused}
-        currentPath={currentPath}
-      />
       <div className="flex flex-1 overflow-hidden">
         <ColumnView
           ref={columnViewRef}

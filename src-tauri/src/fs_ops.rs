@@ -29,25 +29,6 @@ pub fn read_dir(path: &str) -> Result<Vec<FileEntry>, String> {
     Ok(entries)
 }
 
-/// Recursively walk `root` and return entries whose names contain `query` (case-insensitive).
-pub fn search(root: &str, query: &str) -> Result<Vec<FileEntry>, String> {
-    let query_lower = query.to_lowercase();
-
-    let entries = WalkDir::new(root)
-        .into_iter()
-        .filter_map(|e| e.ok())
-        .filter(|e| {
-            e.file_name()
-                .to_string_lossy()
-                .to_lowercase()
-                .contains(&query_lower)
-        })
-        .filter_map(|e| entry_from_walkdir(e).ok())
-        .collect();
-
-    Ok(entries)
-}
-
 fn entry_from_walkdir(entry: walkdir::DirEntry) -> Result<FileEntry, String> {
     let metadata = entry.metadata().map_err(|e| e.to_string())?;
     let path = entry.path().to_string_lossy().into_owned();

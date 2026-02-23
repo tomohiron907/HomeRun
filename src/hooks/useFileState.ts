@@ -66,30 +66,6 @@ export function useFileState() {
     }
   }, []);
 
-  const search = useCallback(
-    async (query: string) => {
-      if (!query.trim()) {
-        // Empty query restores the plain directory listing
-        void loadDir(currentPath);
-        return;
-      }
-      setIsLoading(true);
-      try {
-        const result = await invoke<FileEntry[]>("search_files", {
-          root: currentPath,
-          query,
-        });
-        setEntries(result);
-        setSelectedIndex(0);
-      } catch (err) {
-        console.error("Search failed:", err);
-      } finally {
-        setIsLoading(false);
-      }
-    },
-    [currentPath, loadDir]
-  );
-
   return {
     currentPath,
     entries,
@@ -98,7 +74,6 @@ export function useFileState() {
     navigate,
     goUp,
     openSelected,
-    search,
     isLoading,
   };
 }

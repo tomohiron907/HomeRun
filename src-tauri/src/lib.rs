@@ -79,7 +79,6 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::list_dir,
             commands::open_file,
-            commands::search_files,
             commands::get_home_dir,
             commands::hide_window,
         ])

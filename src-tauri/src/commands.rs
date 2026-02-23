@@ -18,14 +18,6 @@ pub async fn open_file(path: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub async fn search_files(root: String, query: String) -> Result<Vec<FileEntry>, String> {
-    // walkdir recursion can be slow on large trees; keep it off the async executor
-    tokio::task::spawn_blocking(move || fs_ops::search(&root, &query))
-        .await
-        .map_err(|e| e.to_string())?
-}
-
-#[tauri::command]
 pub fn get_home_dir() -> Result<String, String> {
     // HOME on Unix, USERPROFILE on Windows — covers both platforms without extra crates
     std::env::var("HOME")
