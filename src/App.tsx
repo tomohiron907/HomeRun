@@ -1,4 +1,5 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
+import { listen } from "@tauri-apps/api/event";
 import ColumnView from "./components/ColumnView";
 import SearchBar from "./components/SearchBar";
 import Preview from "./components/Preview";
@@ -7,6 +8,7 @@ import { useKeybindings } from "./hooks/useKeybindings";
 
 function App() {
   const searchBarRef = useRef<HTMLInputElement>(null);
+  const columnViewRef = useRef<HTMLDivElement>(null);
   const [isSearchFocused, setIsSearchFocused] = useState(false);
 
   const {
@@ -40,6 +42,18 @@ function App() {
     },
   });
 
+  // Focus the column view whenever the popup window is shown via the global shortcut,
+  // so hjkl navigation is immediately active (ポップアップ表示時にカラムビューにフォーカスし、hjklナビゲーションをすぐ使えるようにする)
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    listen("window-shown", () => {
+      columnViewRef.current?.focus();
+    }).then((fn) => {
+      unlisten = fn;
+    });
+    return () => unlisten?.();
+  }, []);
+
   const selectedEntry = entries[selectedIndex] ?? null;
 
   return (
@@ -52,6 +66,7 @@ function App() {
       />
       <div className="flex flex-1 overflow-hidden">
         <ColumnView
+          ref={columnViewRef}
           entries={entries}
           selectedIndex={selectedIndex}
           onSelect={setSelectedIndex}

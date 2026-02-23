@@ -32,3 +32,8 @@ pub fn get_home_dir() -> Result<String, String> {
         .or_else(|_| std::env::var("USERPROFILE"))
         .map_err(|e| e.to_string())
 }
+
+#[tauri::command]
+pub async fn hide_window(window: tauri::WebviewWindow) -> Result<(), String> {
+    window.hide().map_err(|e| e.to_string())
+}

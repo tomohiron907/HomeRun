@@ -1,12 +1,18 @@
 mod commands;
 mod fs_ops;
 
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .setup(|app| {
+            #[cfg(target_os = "macos")]
+            // Accessory policy hides the Dock icon and menu bar presence,
+            // matching the Raycast-style launcher pattern (AccessoryポリシーでDockアイコンを非表示にしてRaycast風ランチャーUIにする)
+            app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+
             let window = app.get_webview_window("main").unwrap();
 
             #[cfg(target_os = "macos")]
@@ -24,6 +30,46 @@ pub fn run() {
                 window.set_effects(effects)?;
             }
 
+            // Register Command+Space as a system-wide hotkey to toggle visibility,
+            // centering the window on each show so it always appears at screen center
+            // (Command+Spaceをグローバルホットキーとして登録し、表示のたびに画面中央に配置する)
+            use tauri_plugin_global_shortcut::{
+                Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState,
+            };
+            let shortcut = Shortcut::new(Some(Modifiers::SUPER), Code::Space);
+            let win_toggle = window.clone();
+            app.handle()
+                .global_shortcut()
+                .on_shortcut(shortcut, move |_app, _shortcut, event| {
+                    if event.state() == ShortcutState::Pressed {
+                        if win_toggle.is_visible().unwrap_or(false) {
+                            win_toggle.hide().ok();
+                        } else {
+                            win_toggle.center().ok();
+                            win_toggle.show().ok();
+                            win_toggle.set_focus().ok();
+                            win_toggle.emit("window-shown", ()).ok();
+                        }
+                    }
+                })?;
+
+            // Hide when focus is lost — skipped in dev builds so opening devtools
+            // doesn't close the window (フォーカスを失ったら非表示にする — 開発ビルドではdevtoolsでウィンドウが閉じないよう無効化)
+            #[cfg(not(debug_assertions))]
+            {
+                let win_focus = window.clone();
+                window.on_window_event(move |event| {
+                    if let tauri::WindowEvent::Focused(false) = event {
+                        win_focus.hide().ok();
+                    }
+                });
+            }
+
+            // Show immediately in dev builds so the app is usable without pressing the shortcut
+            // (開発ビルドではショートカットを押さずにすぐ使えるようウィンドウを即表示する)
+            #[cfg(debug_assertions)]
+            window.show()?;
+
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -31,6 +77,7 @@ pub fn run() {
             commands::open_file,
             commands::search_files,
             commands::get_home_dir,
+            commands::hide_window,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

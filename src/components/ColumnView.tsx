@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { forwardRef, useEffect, useRef } from "react";
 import type { FileEntry } from "../types";
 
 interface Props {
@@ -16,13 +16,13 @@ function formatSize(bytes: number): string {
   return `${(bytes / 1024 / 1024 / 1024).toFixed(1)}G`;
 }
 
-export default function ColumnView({
+const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
   entries,
   selectedIndex,
   onSelect,
   onNavigate,
   isLoading,
-}: Props) {
+}, ref) {
   const selectedRef = useRef<HTMLDivElement>(null);
 
   // Keep the selected row visible without jarring full-page scrolls
@@ -47,7 +47,10 @@ export default function ColumnView({
   }
 
   return (
-    <div className="flex-1 overflow-y-auto border-r border-zinc-700/50">
+    // tabIndex allows this div to receive DOM focus so keyboard state is clear
+    // outline-none suppresses the browser's default focus ring
+    // (tabIndexでDOMフォーカスを受け取れるようにし、outline-noneでデフォルトのフォーカスリングを非表示にする)
+    <div ref={ref} tabIndex={-1} className="flex-1 overflow-y-auto border-r border-zinc-700/50 outline-none">
       {entries.map((entry, index) => {
         const isSelected = index === selectedIndex;
         return (
@@ -77,4 +80,6 @@ export default function ColumnView({
       })}
     </div>
   );
-}
+});
+
+export default ColumnView;

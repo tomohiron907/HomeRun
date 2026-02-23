@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { invoke } from "@tauri-apps/api/core";
 
 interface KeybindingOptions {
   isSearchFocused: boolean;
@@ -52,6 +53,12 @@ export function useKeybindings({
         case "Enter":
           e.preventDefault();
           openSelected();
+          break;
+        case "Escape":
+          // When not searching, Escape dismisses the launcher window entirely
+          // (検索中でないときはEscapeでランチャーウィンドウを非表示にする)
+          e.preventDefault();
+          invoke("hide_window");
           break;
       }
     }
