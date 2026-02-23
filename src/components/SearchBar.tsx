@@ -9,7 +9,7 @@ interface Props {
 const SearchBar = forwardRef<HTMLInputElement, Props>(
   ({ onSearch, onFocusChange, currentPath }, ref) => {
     return (
-      <div className="flex items-center gap-3 px-4 py-2.5 border-b border-zinc-700 bg-zinc-800 shrink-0">
+      <div className="flex items-center gap-3 px-4 py-2.5 border-b border-zinc-700/50 bg-zinc-800/60 shrink-0">
         <span className="text-zinc-400 text-sm">⌕</span>
         <input
           ref={ref}

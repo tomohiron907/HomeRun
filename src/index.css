@@ -2,8 +2,10 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Remove default body margin so the app fills the entire window */
+/* Transparent background to allow macOS vibrancy effect to show through (macOSのVibrancy効果を透過させるため背景を透明に) */
+html,
 body {
   margin: 0;
   overflow: hidden;
+  background: transparent !important;
 }

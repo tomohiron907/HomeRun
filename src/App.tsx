@@ -43,7 +43,7 @@ function App() {
   const selectedEntry = entries[selectedIndex] ?? null;
 
   return (
-    <div className="flex flex-col h-screen bg-zinc-900 text-zinc-100 font-mono select-none">
+    <div className="flex flex-col h-screen bg-zinc-900/5 text-zinc-100 font-mono select-none">
       <SearchBar
         ref={searchBarRef}
         onSearch={search}

@@ -47,18 +47,17 @@ export default function ColumnView({
   }
 
   return (
-    <div className="flex-1 overflow-y-auto border-r border-zinc-700">
+    <div className="flex-1 overflow-y-auto border-r border-zinc-700/50">
       {entries.map((entry, index) => {
         const isSelected = index === selectedIndex;
         return (
           <div
             key={entry.path}
             ref={isSelected ? selectedRef : null}
-            className={`flex items-center px-3 py-1.5 gap-2 text-sm cursor-pointer ${
-              isSelected
-                ? "bg-blue-600 text-white"
-                : "text-zinc-300 hover:bg-zinc-800"
-            }`}
+            className={`flex items-center px-3 py-1.5 gap-2 text-sm cursor-pointer ${isSelected
+                ? "bg-blue-600/80 text-white"
+                : "text-zinc-300 hover:bg-zinc-800/40"
+              }`}
             onClick={() => onSelect(index)}
             onDoubleClick={() => onNavigate(entry)}
           >

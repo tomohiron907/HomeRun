@@ -24,14 +24,14 @@ function formatSize(bytes: number): string {
 export default function Preview({ entry }: Props) {
   if (!entry) {
     return (
-      <div className="w-64 flex items-center justify-center text-zinc-600 text-sm border-l border-zinc-700">
+      <div className="w-64 flex items-center justify-center text-zinc-600 text-sm border-l border-zinc-700/50">
         No selection
       </div>
     );
   }
 
   return (
-    <div className="w-64 p-4 text-sm border-l border-zinc-700 overflow-y-auto">
+    <div className="w-64 p-4 text-sm border-l border-zinc-700/50 overflow-y-auto">
       <div className="text-3xl mb-3">{entry.is_dir ? "📁" : "📄"}</div>
       <div className="font-semibold text-zinc-100 mb-4 break-all">{entry.name}</div>
 
@@ -41,7 +41,7 @@ export default function Preview({ entry }: Props) {
         <Row label="Modified" value={formatDate(entry.modified)} />
       </div>
 
-      <div className="mt-4 pt-4 border-t border-zinc-700">
+      <div className="mt-4 pt-4 border-t border-zinc-700/50">
         <span className="text-zinc-600 text-xs break-all">{entry.path}</span>
       </div>
     </div>
