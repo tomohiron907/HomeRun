@@ -1,0 +1,34 @@
+use crate::fs_ops::{self, FileEntry};
+
+#[tauri::command]
+pub async fn list_dir(path: String) -> Result<Vec<FileEntry>, String> {
+    // Offload blocking directory I/O so the async executor isn't stalled
+    tokio::task::spawn_blocking(move || fs_ops::read_dir(&path))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn open_file(path: String) -> Result<(), String> {
+    // `open::that` spawns the OS default handler and returns immediately,
+    // but we block a thread to avoid mixing sync I/O with async context
+    tokio::task::spawn_blocking(move || open::that(&path).map_err(|e| e.to_string()))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn search_files(root: String, query: String) -> Result<Vec<FileEntry>, String> {
+    // walkdir recursion can be slow on large trees; keep it off the async executor
+    tokio::task::spawn_blocking(move || fs_ops::search(&root, &query))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub fn get_home_dir() -> Result<String, String> {
+    // HOME on Unix, USERPROFILE on Windows — covers both platforms without extra crates
+    std::env::var("HOME")
+        .or_else(|_| std::env::var("USERPROFILE"))
+        .map_err(|e| e.to_string())
+}

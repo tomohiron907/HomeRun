@@ -1,0 +1,81 @@
+import { useEffect, useRef } from "react";
+import type { FileEntry } from "../types";
+
+interface Props {
+  entries: FileEntry[];
+  selectedIndex: number;
+  onSelect: (index: number) => void;
+  onNavigate: (entry: FileEntry) => void;
+  isLoading: boolean;
+}
+
+function formatSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes}B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)}K`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)}M`;
+  return `${(bytes / 1024 / 1024 / 1024).toFixed(1)}G`;
+}
+
+export default function ColumnView({
+  entries,
+  selectedIndex,
+  onSelect,
+  onNavigate,
+  isLoading,
+}: Props) {
+  const selectedRef = useRef<HTMLDivElement>(null);
+
+  // Keep the selected row visible without jarring full-page scrolls
+  useEffect(() => {
+    selectedRef.current?.scrollIntoView({ block: "nearest" });
+  }, [selectedIndex]);
+
+  if (isLoading) {
+    return (
+      <div className="flex-1 flex items-center justify-center text-zinc-500 text-sm">
+        Loading…
+      </div>
+    );
+  }
+
+  if (entries.length === 0) {
+    return (
+      <div className="flex-1 flex items-center justify-center text-zinc-500 text-sm">
+        Empty directory
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex-1 overflow-y-auto border-r border-zinc-700">
+      {entries.map((entry, index) => {
+        const isSelected = index === selectedIndex;
+        return (
+          <div
+            key={entry.path}
+            ref={isSelected ? selectedRef : null}
+            className={`flex items-center px-3 py-1.5 gap-2 text-sm cursor-pointer ${
+              isSelected
+                ? "bg-blue-600 text-white"
+                : "text-zinc-300 hover:bg-zinc-800"
+            }`}
+            onClick={() => onSelect(index)}
+            onDoubleClick={() => onNavigate(entry)}
+          >
+            <span className="text-base leading-none shrink-0">
+              {entry.is_dir ? "󰉋" : "󰈙"}
+            </span>
+            <span className="flex-1 truncate">{entry.name}</span>
+            {entry.is_dir ? (
+              <span className={isSelected ? "text-blue-200" : "text-zinc-600"}>›</span>
+            ) : (
+              <span className={`text-xs shrink-0 ${isSelected ? "text-blue-200" : "text-zinc-500"}`}>
+                {formatSize(entry.size)}
+              </span>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}

@@ -1,0 +1,39 @@
+# --- Node.js / Frontend ---
+node_modules/
+.DS_Store
+dist/
+dist-js/
+.env
+.env.*
+!.env.example
+
+# npm/yarn/pnpm logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# --- Rust / Backend ---
+# src-tauri 内のビルド成果物
+src-tauri/target/
+
+# Cargo のバックアップや一時ファイル
+src-tauri/Cargo.lock
+# ※注意: アプリケーション開発（Bin）の場合は Cargo.lock を含めるのが一般的ですが、
+# 依存関係を厳密に管理したい場合はコメントアウトを外して Git 管理下に置いてください。
+
+# --- IDE / Editors ---
+.vscode/*
+!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/tasks.json
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# --- OS specific ---
+Thumbs.db
+desktop.ini

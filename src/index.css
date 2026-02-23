@@ -1,0 +1,9 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Remove default body margin so the app fills the entire window */
+body {
+  margin: 0;
+  overflow: hidden;
+}

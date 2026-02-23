@@ -1,0 +1,58 @@
+import type { FileEntry } from "../types";
+
+interface Props {
+  entry: FileEntry | null;
+}
+
+function formatDate(timestamp: number): string {
+  return new Date(timestamp * 1000).toLocaleDateString("ja-JP", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function formatSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(2)} KB`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
+  return `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`;
+}
+
+export default function Preview({ entry }: Props) {
+  if (!entry) {
+    return (
+      <div className="w-64 flex items-center justify-center text-zinc-600 text-sm border-l border-zinc-700">
+        No selection
+      </div>
+    );
+  }
+
+  return (
+    <div className="w-64 p-4 text-sm border-l border-zinc-700 overflow-y-auto">
+      <div className="text-3xl mb-3">{entry.is_dir ? "📁" : "📄"}</div>
+      <div className="font-semibold text-zinc-100 mb-4 break-all">{entry.name}</div>
+
+      <div className="space-y-2.5 text-zinc-400">
+        <Row label="Type" value={entry.is_dir ? "Directory" : entry.extension || "File"} />
+        {!entry.is_dir && <Row label="Size" value={formatSize(entry.size)} />}
+        <Row label="Modified" value={formatDate(entry.modified)} />
+      </div>
+
+      <div className="mt-4 pt-4 border-t border-zinc-700">
+        <span className="text-zinc-600 text-xs break-all">{entry.path}</span>
+      </div>
+    </div>
+  );
+}
+
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex justify-between gap-2">
+      <span className="shrink-0">{label}</span>
+      <span className="text-zinc-300 text-right truncate">{value}</span>
+    </div>
+  );
+}

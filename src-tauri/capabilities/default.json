@@ -1,0 +1,9 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Default capability: allows the main window to invoke registered Tauri commands",
+  "windows": ["main"],
+  "permissions": [
+    "core:default"
+  ]
+}
