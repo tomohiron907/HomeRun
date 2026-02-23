@@ -26,6 +26,10 @@ pub fn run() {
                 let effects = EffectsBuilder::new()
                     .effect(Effect::UnderWindowBackground)
                     .state(EffectState::FollowsWindowActiveState)
+                    // Must match the CSS border-radius so the native NSVisualEffectView
+                    // and the WebView content are clipped to the same curve
+                    // (NSVisualEffectViewとWebViewの角丸を一致させるためCSS側と同じ値を設定する)
+                    .radius(12.0)
                     .build();
                 window.set_effects(effects)?;
             }

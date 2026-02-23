@@ -8,4 +8,8 @@ body {
   margin: 0;
   overflow: hidden;
   background: transparent !important;
+  /* Clip the WebKit rendering layer itself to rounded corners so the native
+     vibrancy view can't bleed through in the corners (WebKitのレンダリング層を角丸でクリップし、
+     ネイティブVibrancy層がコーナーに透けないようにする) */
+  border-radius: 12px;
 }
