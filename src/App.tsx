@@ -56,7 +56,7 @@ function App() {
   const selectedEntry = entries[selectedIndex] ?? null;
 
   return (
-    <div className="flex flex-col h-screen bg-zinc-900/5 text-zinc-100 font-mono select-none rounded-xl overflow-hidden">
+    <div className="flex flex-col h-screen bg-zinc-900/5 text-zinc-100 font-mono select-none rounded-xl overflow-hidden border border-white/40">
       <div className="flex flex-1 overflow-hidden">
         {/* Parent directory column — keyboard inactive, click navigates into that directory */}
         <ColumnView
