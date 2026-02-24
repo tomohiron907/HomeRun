@@ -38,15 +38,17 @@ pub fn icon_for_path(_path: &str) -> Result<String, String> {
 /// Generate a small drag-preview icon and write it to a temp PNG file.
 /// NSImage.setSize() only changes the *logical* display size — TIFFRepresentation
 /// still outputs the original pixel dimensions (e.g. 512×512). To produce a truly
-/// small PNG, we create a new NSImage, lockFocus, drawInRect at the target size,
-/// then export — this renders the icon into a new bitmap at the correct pixel count.
-/// (NSImage.setSize()は論理サイズのみ変更するため、lockFocus+drawInRectで実際に
+/// small PNG we render the source icon directly into an NSBitmapImageRep at the
+/// target pixel size via NSGraphicsContext, which is the modern alternative to the
+/// deprecated lockFocus/unlockFocus pair.
+/// (setSize()は論理サイズのみ変更するため、NSBitmapImageRep+NSGraphicsContextで
 /// 目的ピクセルサイズに描画し直してPNGを生成する)
 #[cfg(target_os = "macos")]
 pub fn drag_icon_for_path(path: &str) -> Result<String, String> {
     use objc2::AllocAnyThread;
     use objc2_app_kit::{
-        NSBitmapImageFileType, NSBitmapImageRep, NSCompositingOperation, NSImage, NSWorkspace,
+        NSBitmapImageFileType, NSBitmapImageRep, NSCompositingOperation, NSDeviceRGBColorSpace,
+        NSGraphicsContext, NSWorkspace,
     };
     use objc2_foundation::{NSDictionary, NSPoint, NSRect, NSSize, NSString};
 
@@ -54,30 +56,46 @@ pub fn drag_icon_for_path(path: &str) -> Result<String, String> {
     let ns_path = NSString::from_str(path);
     let source_icon = workspace.iconForFile(&ns_path);
 
-    // Create a new empty image at exactly 32×32 and draw the source into it
     let target_size = NSSize::new(64.0, 64.0);
-    let target_image = unsafe { NSImage::initWithSize(NSImage::alloc(), target_size) };
 
-    unsafe {
-        target_image.lockFocus();
-        let target_rect = NSRect::new(NSPoint::new(0.0, 0.0), target_size);
-        let zero_rect = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(0.0, 0.0));
-        source_icon.drawInRect_fromRect_operation_fraction(
-            target_rect,
-            zero_rect, // zero rect = use entire source image
-            NSCompositingOperation::SourceOver,
-            1.0,
-        );
-        target_image.unlockFocus();
+    // Allocate a 64×64 RGBA bitmap; passing null for the plane buffer lets
+    // NSBitmapImageRep manage its own backing store (simpler and avoids manual free)
+    let bitmap = unsafe {
+        NSBitmapImageRep::initWithBitmapDataPlanes_pixelsWide_pixelsHigh_bitsPerSample_samplesPerPixel_hasAlpha_isPlanar_colorSpaceName_bytesPerRow_bitsPerPixel(
+            NSBitmapImageRep::alloc(),
+            std::ptr::null_mut(),
+            64,
+            64,
+            8,
+            4,
+            true,
+            false,
+            NSDeviceRGBColorSpace,
+            0,
+            0,
+        )
     }
+    .ok_or("Failed to allocate NSBitmapImageRep")?;
 
-    // Now TIFFRepresentation yields actual 16×16 pixel data
-    let tiff = target_image
-        .TIFFRepresentation()
-        .ok_or("TIFFRepresentation returned nil")?;
+    // graphicsContextWithBitmapImageRep: is the recommended replacement for
+    // lockFocus/unlockFocus; it targets a specific bitmap without needing a live
+    // NSView or display context (ビットマップに直接描画するため画面コンテキスト不要)
+    let ctx = NSGraphicsContext::graphicsContextWithBitmapImageRep(&bitmap)
+        .ok_or("Failed to create NSGraphicsContext from bitmap")?;
+    NSGraphicsContext::saveGraphicsState_class();
+    NSGraphicsContext::setCurrentContext(Some(&ctx));
 
-    let bitmap =
-        NSBitmapImageRep::imageRepWithData(&tiff).ok_or("imageRepWithData returned nil")?;
+    let target_rect = NSRect::new(NSPoint::new(0.0, 0.0), target_size);
+    let zero_rect = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(0.0, 0.0));
+    source_icon.drawInRect_fromRect_operation_fraction(
+        target_rect,
+        zero_rect, // zero rect = use entire source image
+        NSCompositingOperation::SourceOver,
+        1.0,
+    );
+
+    NSGraphicsContext::restoreGraphicsState_class();
+
     let properties = NSDictionary::new();
     let png = unsafe {
         bitmap.representationUsingType_properties(NSBitmapImageFileType::PNG, &properties)
