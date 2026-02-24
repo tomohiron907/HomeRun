@@ -8,6 +8,7 @@ use tauri::{Emitter, Manager};
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .plugin(tauri_plugin_drag::init())
         .setup(|app| {
             #[cfg(target_os = "macos")]
             // Accessory policy hides the Dock icon and menu bar presence,
@@ -83,6 +84,7 @@ pub fn run() {
             commands::get_home_dir,
             commands::hide_window,
             commands::get_file_icon,
+            commands::get_drag_icon_path,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

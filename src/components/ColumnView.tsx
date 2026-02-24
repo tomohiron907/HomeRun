@@ -1,9 +1,15 @@
-import { forwardRef, useEffect, useRef } from "react";
+import { forwardRef, useCallback, useEffect, useRef, useState } from "react";
 import type { FileEntry } from "../types";
 import { cacheKeyFor } from "../hooks/useFileIcons";
+import { startDrag } from "@crabnebula/tauri-plugin-drag";
+import { invoke } from "@tauri-apps/api/core";
 
 const FALLBACK_DIR = "󰉋";
 const FALLBACK_FILE = "󰈙";
+
+// Minimum mouse movement in pixels before a mousedown becomes a drag
+// (クリックとドラッグを区別するための最小移動ピクセル数)
+const DRAG_THRESHOLD = 5;
 
 interface Props {
   entries: FileEntry[];
@@ -35,6 +41,49 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
 }, ref) {
   const selectedRef = useRef<HTMLDivElement>(null);
   const prevEntriesRef = useRef(entries);
+  const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
+
+  // Use mousedown + mousemove to detect drag intent, distinguishing from simple clicks
+  // (mousedown + mousemoveでドラッグ意図を検出し、単純クリックと区別する)
+  const handleMouseDown = useCallback((e: React.MouseEvent, entry: FileEntry, index: number) => {
+    // Only left button triggers drag (左ボタンのみドラッグ対象)
+    if (e.button !== 0) return;
+
+    const startX = e.clientX;
+    const startY = e.clientY;
+    let dragStarted = false;
+
+    const onMouseMove = (moveEvent: MouseEvent) => {
+      if (dragStarted) return;
+      const dx = moveEvent.clientX - startX;
+      const dy = moveEvent.clientY - startY;
+
+      if (Math.abs(dx) > DRAG_THRESHOLD || Math.abs(dy) > DRAG_THRESHOLD) {
+        dragStarted = true;
+        cleanup();
+        setDraggingIndex(index);
+
+        // Get a 16×16 OS icon saved to temp, then start native drag
+        // (16×16のOSアイコンを一時ファイルに取得してからネイティブドラッグを開始する)
+        invoke<string>("get_drag_icon_path", { path: entry.path })
+          .then((iconPath) => startDrag({ item: [entry.path], icon: iconPath }))
+          .catch((err) => console.error("Drag failed:", err))
+          .finally(() => setDraggingIndex(null));
+      }
+    };
+
+    const onMouseUp = () => {
+      cleanup();
+    };
+
+    const cleanup = () => {
+      document.removeEventListener("mousemove", onMouseMove);
+      document.removeEventListener("mouseup", onMouseUp);
+    };
+
+    document.addEventListener("mousemove", onMouseMove);
+    document.addEventListener("mouseup", onMouseUp);
+  }, []);
 
   // Center on directory change; use "nearest" for in-list j/k movement to avoid jarring jumps
   useEffect(() => {
@@ -74,9 +123,10 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
           <div
             key={entry.path}
             ref={isSelected ? selectedRef : null}
-            className={`flex items-center px-3 py-1 gap-2 text-sm cursor-pointer ${isSelected
-                ? selectedBg
-                : "text-zinc-300 hover:bg-zinc-800/40"
+            onMouseDown={(e) => handleMouseDown(e, entry, index)}
+            className={`flex items-center px-3 py-1 gap-2 text-sm cursor-pointer transition-opacity ${draggingIndex === index ? "opacity-40" : ""} ${isSelected
+              ? selectedBg
+              : "text-zinc-300 hover:bg-zinc-800/40"
               }`}
             onClick={() => onSelect(index)}
             onDoubleClick={() => onNavigate(entry)}

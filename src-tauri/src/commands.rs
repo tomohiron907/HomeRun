@@ -38,3 +38,14 @@ pub async fn get_file_icon(path: String) -> Result<String, String> {
         .await
         .map_err(|e| e.to_string())?
 }
+
+/// Generate a small (16×16) OS icon for the given path and write it to a temp PNG.
+/// Returns the absolute path to the file, suitable for the drag plugin's `icon` parameter.
+/// 16px matches the Finder drag preview size so it doesn't look oversized inside the window.
+/// (16×16のOSアイコンを一時PNGに保存し、ドラッグプラグインのiconパラメータとして使えるパスを返す)
+#[tauri::command]
+pub async fn get_drag_icon_path(path: String) -> Result<String, String> {
+    tokio::task::spawn_blocking(move || crate::macos_icon::drag_icon_for_path(&path))
+        .await
+        .map_err(|e| e.to_string())?
+}
