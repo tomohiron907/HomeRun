@@ -4,6 +4,7 @@ import ColumnView from "./components/ColumnView";
 import Preview from "./components/Preview";
 import { useFileState } from "./hooks/useFileState";
 import { useKeybindings } from "./hooks/useKeybindings";
+import { useFileIcons } from "./hooks/useFileIcons";
 
 function App() {
   const columnViewRef = useRef<HTMLDivElement>(null);
@@ -49,6 +50,9 @@ function App() {
     return () => unlisten?.();
   }, []);
 
+  // Combine both columns so icons are fetched for all visible entries in one pass
+  const icons = useFileIcons([...parentEntries, ...entries]);
+
   const selectedEntry = entries[selectedIndex] ?? null;
 
   return (
@@ -63,6 +67,7 @@ function App() {
           onSelect={() => {}}
           onNavigate={(entry) => { if (entry.is_dir) navigate(entry.path); }}
           isLoading={false}
+          icons={icons}
         />
         {/* Active directory column */}
         <ColumnView
@@ -76,8 +81,9 @@ function App() {
             else openSelected(entry.path);
           }}
           isLoading={isLoading}
+          icons={icons}
         />
-        <Preview entry={selectedEntry} className="flex-[3]" />
+        <Preview entry={selectedEntry} className="flex-[3]" icons={icons} />
       </div>
     </div>
   );

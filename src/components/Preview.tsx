@@ -1,8 +1,13 @@
 import type { FileEntry } from "../types";
+import { cacheKeyFor } from "../hooks/useFileIcons";
+
+const FALLBACK_DIR = "📁";
+const FALLBACK_FILE = "📄";
 
 interface Props {
   entry: FileEntry | null;
   className?: string;  // Controls width/flex of the panel; defaults to "w-64"
+  icons?: Map<string, string>;  // OS icon cache from useFileIcons(); falls back to emoji while loading
 }
 
 function formatDate(timestamp: number): string {
@@ -22,7 +27,7 @@ function formatSize(bytes: number): string {
   return `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`;
 }
 
-export default function Preview({ entry, className }: Props) {
+export default function Preview({ entry, className, icons }: Props) {
   if (!entry) {
     return (
       <div className={`${className ?? "w-64"} flex items-center justify-center text-zinc-600 text-sm border-l border-zinc-700/50`}>
@@ -33,7 +38,16 @@ export default function Preview({ entry, className }: Props) {
 
   return (
     <div className={`${className ?? "w-64"} p-4 text-sm border-l border-zinc-700/50 overflow-y-auto`}>
-      <div className="text-3xl mb-3">{entry.is_dir ? "📁" : "📄"}</div>
+      <div className="mb-3">
+        {(() => {
+          const url = icons?.get(cacheKeyFor(entry));
+          return url ? (
+            <img src={url} alt="" aria-hidden className="w-10 h-10 object-contain" />
+          ) : (
+            <span className="text-3xl">{entry.is_dir ? FALLBACK_DIR : FALLBACK_FILE}</span>
+          );
+        })()}
+      </div>
       <div className="font-semibold text-zinc-100 mb-4 break-all">{entry.name}</div>
 
       <div className="space-y-2.5 text-zinc-400">

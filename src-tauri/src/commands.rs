@@ -29,3 +29,12 @@ pub fn get_home_dir() -> Result<String, String> {
 pub async fn hide_window(window: tauri::WebviewWindow) -> Result<(), String> {
     window.hide().map_err(|e| e.to_string())
 }
+
+/// Offload NSWorkspace icon lookup to a blocking thread to avoid stalling the async executor.
+/// Callers should cache by extension key so the same IPC is not repeated for the same file type.
+#[tauri::command]
+pub async fn get_file_icon(path: String) -> Result<String, String> {
+    tokio::task::spawn_blocking(move || crate::macos_icon::icon_for_path(&path))
+        .await
+        .map_err(|e| e.to_string())?
+}

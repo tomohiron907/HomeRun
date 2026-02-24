@@ -1,5 +1,6 @@
 mod commands;
 mod fs_ops;
+mod macos_icon;
 
 use tauri::{Emitter, Manager};
 
@@ -81,6 +82,7 @@ pub fn run() {
             commands::open_file,
             commands::get_home_dir,
             commands::hide_window,
+            commands::get_file_icon,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

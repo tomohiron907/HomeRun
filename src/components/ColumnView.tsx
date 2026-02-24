@@ -1,5 +1,9 @@
 import { forwardRef, useEffect, useRef } from "react";
 import type { FileEntry } from "../types";
+import { cacheKeyFor } from "../hooks/useFileIcons";
+
+const FALLBACK_DIR = "󰉋";
+const FALLBACK_FILE = "󰈙";
 
 interface Props {
   entries: FileEntry[];
@@ -9,6 +13,7 @@ interface Props {
   isLoading: boolean;
   flexClass?: string;  // Overrides the flex sizing of the root div; defaults to "flex-1"
   isActive?: boolean;  // When false, highlights use zinc instead of blue to show the column is not focused
+  icons?: Map<string, string>;  // OS icon cache from useFileIcons(); falls back to Nerd Font glyphs while loading
 }
 
 function formatSize(bytes: number): string {
@@ -26,6 +31,7 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
   isLoading,
   flexClass,
   isActive,
+  icons,
 }, ref) {
   const selectedRef = useRef<HTMLDivElement>(null);
   const prevEntriesRef = useRef(entries);
@@ -75,9 +81,16 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
             onClick={() => onSelect(index)}
             onDoubleClick={() => onNavigate(entry)}
           >
-            <span className="text-base leading-none shrink-0">
-              {entry.is_dir ? "󰉋" : "󰈙"}
-            </span>
+            {(() => {
+              const url = icons?.get(cacheKeyFor(entry));
+              return url ? (
+                <img src={url} alt="" aria-hidden className="w-4 h-4 shrink-0 object-contain" />
+              ) : (
+                <span className="text-base leading-none shrink-0">
+                  {entry.is_dir ? FALLBACK_DIR : FALLBACK_FILE}
+                </span>
+              );
+            })()}
             <span className="flex-1 truncate">{entry.name}</span>
             {entry.is_dir ? (
               <span className={isSelected ? (isActive !== false ? "text-blue-200" : "text-zinc-400") : "text-zinc-600"}>›</span>
