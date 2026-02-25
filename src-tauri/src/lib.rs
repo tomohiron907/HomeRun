@@ -2,7 +2,11 @@ mod commands;
 mod fs_ops;
 mod macos_icon;
 
-use tauri::{Emitter, Manager};
+use tauri::{
+    menu::{Menu, MenuItem},
+    tray::TrayIconBuilder,
+    Emitter, Manager,
+};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -75,6 +79,37 @@ pub fn run() {
             // (開発ビルドではショートカットを押さずにすぐ使えるようウィンドウを即表示する)
             #[cfg(debug_assertions)]
             window.show()?;
+
+            // Use "Template" naming convention so macOS auto-inverts the icon for dark/light mode
+            // (TemplateサフィックスによりmacOSがダーク/ライトモードで自動的に色を反転する)
+            let quit_item =
+                MenuItem::with_id(app, "quit", "HomeRun を終了", true, None::<&str>)?;
+            let menu = Menu::with_items(app, &[&quit_item])?;
+
+            // Decode grayscale template PNG to RGBA at startup because include_image! requires
+            // RGBA format and macOS template icons are typically grayscale
+            // (グレースケールのテンプレートPNGはRGBAでないためinclude_image!が使えず実行時に変換する)
+            let icon_bytes = include_bytes!("../icons/tray-iconTemplate.png");
+            let img = image::load_from_memory(icon_bytes)
+                .expect("tray icon PNG is invalid")
+                .into_rgba8();
+            let (w, h) = (img.width(), img.height());
+            let icon = tauri::image::Image::new_owned(img.into_raw(), w, h);
+
+            TrayIconBuilder::new()
+                .icon(icon)
+                // icon_as_template enables macOS native template image rendering,
+                // automatically adapting to the system appearance
+                // (icon_as_templateでmacOSのテンプレート画像としてレンダリングしシステム外観に自動適応する)
+                .icon_as_template(true)
+                .menu(&menu)
+                .show_menu_on_left_click(true)
+                .on_menu_event(|app, event| {
+                    if event.id == "quit" {
+                        app.exit(0);
+                    }
+                })
+                .build(app)?;
 
             Ok(())
         })
