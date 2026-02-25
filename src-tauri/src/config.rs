@@ -1,0 +1,191 @@
+use std::collections::HashMap;
+use std::fs;
+use std::path::PathBuf;
+
+use serde::Deserialize;
+
+// Embed the repository-default config so the binary can self-initialise without
+// shipping a separate file alongside it (バイナリに埋め込むことで別ファイルなしで初期設定を配布できる)
+const DEFAULT_CONFIG: &str = include_str!("../../config/default_config.toml");
+
+// ── Public value types ────────────────────────────────────────────────────────
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SortBy {
+    Name,
+    Modified,
+    Size,
+    Created,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SortOrder {
+    Asc,
+    Desc,
+}
+
+/// Fully-resolved sort configuration with no Option fields; callers never need
+/// to deal with missing values after construction (解決済みの設定値で、呼び出し元はOption処理不要)
+#[derive(Debug, Clone, Copy)]
+pub struct SortConfig {
+    pub sort_by: SortBy,
+    pub sort_order: SortOrder,
+    pub dirs_first: bool,
+}
+
+impl Default for SortConfig {
+    fn default() -> Self {
+        Self {
+            sort_by: SortBy::Name,
+            sort_order: SortOrder::Asc,
+            dirs_first: true,
+        }
+    }
+}
+
+// ── TOML deserialisation types ────────────────────────────────────────────────
+
+// All fields are Option<> so that per-directory sections can omit fields and
+// fall back to [defaults] without TOML parse errors (フィールドをOptionにすることでディレクトリ個別設定で省略したフィールドをデフォルトにフォールバックできる)
+#[derive(Debug, Deserialize, Default)]
+struct SortConfigPartial {
+    sort_by: Option<String>,
+    sort_order: Option<String>,
+    dirs_first: Option<bool>,
+}
+
+#[derive(Debug, Deserialize)]
+struct RawAppConfig {
+    #[serde(default)]
+    defaults: SortConfigPartial,
+    // Keys are absolute path strings, matching the path argument passed by the frontend
+    #[serde(default)]
+    directories: HashMap<String, SortConfigPartial>,
+    // Parsed but not used yet; kept so the file round-trips without data loss
+    #[allow(dead_code)]
+    keybindings: Option<toml::Value>,
+}
+
+// ── AppConfig (public) ────────────────────────────────────────────────────────
+
+pub struct AppConfig {
+    defaults: SortConfig,
+    // Normalised absolute paths → resolved SortConfig
+    directories: HashMap<String, SortConfig>,
+}
+
+impl AppConfig {
+    /// Return the sort config for `path`, preferring a per-directory override
+    /// when one exists, falling back to [defaults] otherwise.
+    pub fn sort_config_for(&self, path: &str) -> SortConfig {
+        self.directories
+            .get(path)
+            .copied()
+            .unwrap_or(self.defaults)
+    }
+}
+
+// ── Loading logic ─────────────────────────────────────────────────────────────
+
+fn user_config_path() -> PathBuf {
+    let home = std::env::var("HOME").unwrap_or_default();
+    PathBuf::from(home)
+        .join(".config")
+        .join("HomeRun")
+        .join("config.toml")
+}
+
+/// Load the user's config file, creating it from the embedded default if absent.
+/// Parses failures fall back to hard-coded defaults so the app never crashes on
+/// a malformed config (パース失敗時はクラッシュせずデフォルト設定にフォールバックする)
+pub fn load_or_init() -> AppConfig {
+    let path = user_config_path();
+
+    // Create the config directory and write the default file on first launch
+    if !path.exists() {
+        if let Some(dir) = path.parent() {
+            fs::create_dir_all(dir).ok();
+        }
+        fs::write(&path, DEFAULT_CONFIG).ok();
+    }
+
+    let raw_toml = fs::read_to_string(&path).unwrap_or_default();
+
+    match toml::from_str::<RawAppConfig>(&raw_toml) {
+        Ok(raw) => build_app_config(raw),
+        // A malformed config should never prevent the app from starting
+        Err(e) => {
+            eprintln!("[HomeRun] config parse error (using defaults): {e}");
+            AppConfig {
+                defaults: SortConfig::default(),
+                directories: HashMap::new(),
+            }
+        }
+    }
+}
+
+fn build_app_config(raw: RawAppConfig) -> AppConfig {
+    let defaults = resolve_sort_config(&raw.defaults, SortConfig::default());
+
+    // Trim whitespace from keys so accidental leading/trailing spaces in the TOML
+    // don't silently prevent a per-directory rule from matching
+    // (TOMLのキーに誤って入ったスペースでマッチ失敗しないようトリムする)
+    let directories = raw
+        .directories
+        .into_iter()
+        .map(|(k, partial)| (k.trim().to_string(), resolve_sort_config(&partial, defaults)))
+        .collect();
+
+    AppConfig {
+        defaults,
+        directories,
+    }
+}
+
+/// Merge a partial (per-directory) config on top of a base config.
+/// Fields absent in `partial` inherit from `base` (省略フィールドはbaseから継承する)
+fn resolve_sort_config(partial: &SortConfigPartial, base: SortConfig) -> SortConfig {
+    let sort_by = partial
+        .sort_by
+        .as_deref()
+        .and_then(parse_sort_by)
+        .unwrap_or(base.sort_by);
+
+    let sort_order = partial
+        .sort_order
+        .as_deref()
+        .and_then(parse_sort_order)
+        .unwrap_or(base.sort_order);
+
+    let dirs_first = partial.dirs_first.unwrap_or(base.dirs_first);
+
+    SortConfig {
+        sort_by,
+        sort_order,
+        dirs_first,
+    }
+}
+
+fn parse_sort_by(s: &str) -> Option<SortBy> {
+    match s {
+        "name" => Some(SortBy::Name),
+        "modified" => Some(SortBy::Modified),
+        "size" => Some(SortBy::Size),
+        "created" => Some(SortBy::Created),
+        _ => {
+            eprintln!("[HomeRun] unknown sort_by value '{s}', falling back");
+            None
+        }
+    }
+}
+
+fn parse_sort_order(s: &str) -> Option<SortOrder> {
+    match s {
+        "asc" => Some(SortOrder::Asc),
+        "desc" => Some(SortOrder::Desc),
+        _ => {
+            eprintln!("[HomeRun] unknown sort_order value '{s}', falling back");
+            None
+        }
+    }
+}

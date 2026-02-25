@@ -26,6 +26,7 @@ objc2-foundation = { version = "0.3.2", features = ["NSString", "NSData", "NSDic
 base64 = "0.22"
 tauri-plugin-drag = "2"
 image = { version = "0.25", default-features = false, features = ["png"] }
+toml = "0.8"
 
 [profile.release]
 panic = "abort"

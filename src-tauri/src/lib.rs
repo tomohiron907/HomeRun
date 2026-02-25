@@ -1,4 +1,5 @@
 mod commands;
+mod config;
 mod fs_ops;
 mod macos_icon;
 
@@ -18,6 +19,10 @@ pub fn run() {
             // Accessory policy hides the Dock icon and menu bar presence,
             // matching the Raycast-style launcher pattern (AccessoryポリシーでDockアイコンを非表示にしてRaycast風ランチャーUIにする)
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+
+            // Create ~/.config/HomeRun/config.toml on first launch if it doesn't exist
+            // (初回起動時にデフォルト設定ファイルを生成する)
+            config::load_or_init();
 
             let window = app.get_webview_window("main").unwrap();
 

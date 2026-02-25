@@ -2,8 +2,11 @@ use crate::fs_ops::{self, FileEntry};
 
 #[tauri::command]
 pub async fn list_dir(path: String) -> Result<Vec<FileEntry>, String> {
+    // Reload config on every call so edits to config.toml take effect immediately
+    // without restarting the app (アプリ再起動なしで設定変更を即反映するため毎回リロードする)
+    let sort = crate::config::load_or_init().sort_config_for(&path);
     // Offload blocking directory I/O so the async executor isn't stalled
-    tokio::task::spawn_blocking(move || fs_ops::read_dir(&path))
+    tokio::task::spawn_blocking(move || fs_ops::read_dir(&path, &sort))
         .await
         .map_err(|e| e.to_string())?
 }

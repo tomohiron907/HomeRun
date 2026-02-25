@@ -1,8 +1,11 @@
+use std::cmp::Ordering;
 use std::path::Path;
 use std::time::UNIX_EPOCH;
 
 use serde::{Deserialize, Serialize};
 use walkdir::WalkDir;
+
+use crate::config::{SortBy, SortConfig, SortOrder};
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct FileEntry {
@@ -11,11 +14,12 @@ pub struct FileEntry {
     pub is_dir: bool,
     pub size: u64,
     pub modified: u64, // Unix timestamp in seconds
+    pub created: u64,  // Unix timestamp in seconds; 0 on platforms that don't expose ctime (Linux ext4 など一部プラットフォームはctime非対応のため0にフォールバック)
     pub extension: String,
 }
 
-/// Read exactly one level of a directory, sorted: dirs first, then files, both alphabetically.
-pub fn read_dir(path: &str) -> Result<Vec<FileEntry>, String> {
+/// Read exactly one level of a directory and sort the result according to `sort`.
+pub fn read_dir(path: &str, sort: &SortConfig) -> Result<Vec<FileEntry>, String> {
     let mut entries: Vec<FileEntry> = WalkDir::new(path)
         .min_depth(1)
         // max_depth(1) keeps this a flat listing; callers navigate into subdirs explicitly
@@ -25,7 +29,7 @@ pub fn read_dir(path: &str) -> Result<Vec<FileEntry>, String> {
         .filter_map(|e| entry_from_walkdir(e).ok())
         .collect();
 
-    entries.sort_by(|a, b| b.is_dir.cmp(&a.is_dir).then(a.name.cmp(&b.name)));
+    sort_entries(&mut entries, sort);
     Ok(entries)
 }
 
@@ -40,6 +44,13 @@ fn entry_from_walkdir(entry: walkdir::DirEntry) -> Result<FileEntry, String> {
 
     let modified = metadata
         .modified()
+        .map(|t| t.duration_since(UNIX_EPOCH).unwrap_or_default().as_secs())
+        .unwrap_or(0);
+
+    // created() is not available on Linux ext4 and some other filesystems,
+    // so we fall back to 0 rather than failing the whole listing
+    let created = metadata
+        .created()
         .map(|t| t.duration_since(UNIX_EPOCH).unwrap_or_default().as_secs())
         .unwrap_or(0);
 
@@ -58,6 +69,34 @@ fn entry_from_walkdir(entry: walkdir::DirEntry) -> Result<FileEntry, String> {
         is_dir,
         size,
         modified,
+        created,
         extension,
     })
+}
+
+/// Sort `entries` in-place according to `sort`. Extracted as a separate function
+/// so it can be unit-tested independently of the filesystem (テスト容易性のためソートロジックを独立した関数に切り出す)
+fn sort_entries(entries: &mut Vec<FileEntry>, sort: &SortConfig) {
+    entries.sort_by(|a, b| {
+        // dirs_first is evaluated first so it always groups directories regardless
+        // of the secondary sort field (ディレクトリ優先はセカンダリフィールドより常に優先する)
+        let dir_cmp = if sort.dirs_first {
+            b.is_dir.cmp(&a.is_dir)
+        } else {
+            Ordering::Equal
+        };
+
+        dir_cmp.then_with(|| {
+            let field_cmp = match sort.sort_by {
+                SortBy::Name => a.name.cmp(&b.name),
+                SortBy::Modified => a.modified.cmp(&b.modified),
+                SortBy::Size => a.size.cmp(&b.size),
+                SortBy::Created => a.created.cmp(&b.created),
+            };
+            match sort.sort_order {
+                SortOrder::Asc => field_cmp,
+                SortOrder::Desc => field_cmp.reverse(),
+            }
+        })
+    });
 }

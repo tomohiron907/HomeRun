@@ -1,0 +1,24 @@
+# HomeRun Configuration
+# This file is copied to ~/.config/HomeRun/config.toml on first launch.
+# Edit that copy to customize behavior; changes here only take effect on reinstall.
+
+[defaults]
+sort_by    = "name"    # name | modified | size | created
+sort_order = "asc"     # asc | desc
+dirs_first = true
+
+# Per-directory overrides — omitted fields fall back to [defaults].
+# Uncomment and edit an example below, then restart HomeRun.
+#
+# [directories."/Users/you/Downloads"]
+# sort_by    = "modified"
+# sort_order = "desc"
+
+[directories]
+
+# ── Reserved for future use ──────────────────────────────────────
+# [keybindings]
+# navigate_parent = "h"
+# navigate_down   = "j"
+# navigate_up     = "k"
+# navigate_enter  = "l"
