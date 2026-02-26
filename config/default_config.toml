@@ -3,7 +3,9 @@
 # Edit that copy to customize behavior; changes here only take effect on reinstall.
 
 [defaults]
-sort_by    = "name"    # name | modified | size | created
+sort_by    = "name"    # name | modified | size | created | frecency
+# frecency: アクセス頻度と新しさを組み合わせたスコアで並び替え (z-shell スタイル)
+# ~/.config/HomeRun/frecency.json に自動保存。frecency 使用時は sort_order = "desc" を推奨。
 sort_order = "asc"     # asc | desc
 dirs_first = true
 

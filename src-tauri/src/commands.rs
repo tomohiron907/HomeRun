@@ -1,14 +1,44 @@
 use crate::fs_ops::{self, FileEntry};
 
 #[tauri::command]
-pub async fn list_dir(path: String) -> Result<Vec<FileEntry>, String> {
+pub async fn list_dir(
+    path: String,
+    frecency: tauri::State<'_, std::sync::Mutex<crate::frecency::FrecencyStore>>,
+) -> Result<Vec<FileEntry>, String> {
     // Reload config on every call so edits to config.toml take effect immediately
     // without restarting the app (アプリ再起動なしで設定変更を即反映するため毎回リロードする)
     let sort = crate::config::load_or_init().sort_config_for(&path);
-    // Offload blocking directory I/O so the async executor isn't stalled
-    tokio::task::spawn_blocking(move || fs_ops::read_dir(&path, &sort))
+
+    // Only clone the store when frecency sorting is active to avoid unnecessary heap
+    // allocation on every directory listing (非frecencyソート時の不要なクローンを避ける)
+    let store_snapshot = if sort.sort_by == crate::config::SortBy::Frecency {
+        Some(
+            frecency
+                .lock()
+                .map_err(|e| e.to_string())?
+                .clone(),
+        )
+    } else {
+        None
+    };
+
+    // Offload blocking directory I/O so the async executor isn't stalled;
+    // the Mutex guard must not be held across the await point, so we work with
+    // a cloned snapshot instead (MutexガードをawaitをまたいでHoldしないようスナップショットを使う)
+    tokio::task::spawn_blocking(move || fs_ops::read_dir(&path, &sort, store_snapshot.as_ref()))
         .await
         .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn record_access(
+    path: String,
+    frecency: tauri::State<'_, std::sync::Mutex<crate::frecency::FrecencyStore>>,
+) -> Result<(), String> {
+    let mut store = frecency.lock().map_err(|e| e.to_string())?;
+    store.record(&path);
+    store.save();
+    Ok(())
 }
 
 #[tauri::command]

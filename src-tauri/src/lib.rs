@@ -1,5 +1,6 @@
 mod commands;
 mod config;
+mod frecency;
 mod fs_ops;
 mod macos_icon;
 
@@ -23,6 +24,11 @@ pub fn run() {
             // Create ~/.config/HomeRun/config.toml on first launch if it doesn't exist
             // (初回起動時にデフォルト設定ファイルを生成する)
             config::load_or_init();
+
+            // Load frecency history and register it as shared state so commands can access
+            // it without re-reading the file on every call (アクセス履歴をStateとして登録し毎回ファイルを読まずに済むようにする)
+            let frecency_store = crate::frecency::FrecencyStore::load();
+            app.manage(std::sync::Mutex::new(frecency_store));
 
             let window = app.get_webview_window("main").unwrap();
 
@@ -125,6 +131,7 @@ pub fn run() {
             commands::hide_window,
             commands::get_file_icon,
             commands::get_drag_icon_path,
+            commands::record_access,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

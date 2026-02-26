@@ -16,6 +16,7 @@ pub enum SortBy {
     Modified,
     Size,
     Created,
+    Frecency,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -172,6 +173,7 @@ fn parse_sort_by(s: &str) -> Option<SortBy> {
         "modified" => Some(SortBy::Modified),
         "size" => Some(SortBy::Size),
         "created" => Some(SortBy::Created),
+        "frecency" => Some(SortBy::Frecency),
         _ => {
             eprintln!("[HomeRun] unknown sort_by value '{s}', falling back");
             None

@@ -2,6 +2,12 @@ import { useState, useCallback, useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { FileEntry } from "../types";
 
+// Fire-and-forget helper so callers don't need to handle the Promise
+// (呼び出し元でPromise処理が不要なようfireAndForgetラッパーとして定義する)
+function recordAccess(path: string): void {
+  invoke("record_access", { path }).catch(console.error);
+}
+
 export function useFileState() {
   const [currentPath, setCurrentPath] = useState<string>("");
   const [entries, setEntries] = useState<FileEntry[]>([]);
@@ -67,6 +73,9 @@ export function useFileState() {
 
   const navigate = useCallback(
     (path: string) => {
+      // Fire-and-forget: frecency recording must not block navigation
+      // (frecency記録でナビゲーションをブロックしないようfire-and-forgetで呼ぶ)
+      recordAccess(path);
       setCurrentPath(path);
       void loadDir(path);
     },
@@ -83,6 +92,9 @@ export function useFileState() {
   }, [currentPath, loadDir]);
 
   const openSelected = useCallback(async (path: string) => {
+    // Fire-and-forget: frecency recording must not block file opening
+    // (frecency記録でファイルオープンをブロックしないようfire-and-forgetで呼ぶ)
+    recordAccess(path);
     try {
       await invoke("open_file", { path });
     } catch (err) {

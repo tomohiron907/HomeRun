@@ -19,7 +19,13 @@ pub struct FileEntry {
 }
 
 /// Read exactly one level of a directory and sort the result according to `sort`.
-pub fn read_dir(path: &str, sort: &SortConfig) -> Result<Vec<FileEntry>, String> {
+/// `frecency` is only needed when `sort.sort_by == SortBy::Frecency`; pass `None` otherwise
+/// to avoid cloning the store for every non-frecency listing (frecency不使用時のクローンを避けるためOptionで受け取る)
+pub fn read_dir(
+    path: &str,
+    sort: &SortConfig,
+    frecency: Option<&crate::frecency::FrecencyStore>,
+) -> Result<Vec<FileEntry>, String> {
     let mut entries: Vec<FileEntry> = WalkDir::new(path)
         .min_depth(1)
         // max_depth(1) keeps this a flat listing; callers navigate into subdirs explicitly
@@ -29,7 +35,7 @@ pub fn read_dir(path: &str, sort: &SortConfig) -> Result<Vec<FileEntry>, String>
         .filter_map(|e| entry_from_walkdir(e).ok())
         .collect();
 
-    sort_entries(&mut entries, sort);
+    sort_entries(&mut entries, sort, frecency);
     Ok(entries)
 }
 
@@ -76,7 +82,11 @@ fn entry_from_walkdir(entry: walkdir::DirEntry) -> Result<FileEntry, String> {
 
 /// Sort `entries` in-place according to `sort`. Extracted as a separate function
 /// so it can be unit-tested independently of the filesystem (テスト容易性のためソートロジックを独立した関数に切り出す)
-fn sort_entries(entries: &mut Vec<FileEntry>, sort: &SortConfig) {
+fn sort_entries(
+    entries: &mut Vec<FileEntry>,
+    sort: &SortConfig,
+    frecency: Option<&crate::frecency::FrecencyStore>,
+) {
     entries.sort_by(|a, b| {
         // dirs_first is evaluated first so it always groups directories regardless
         // of the secondary sort field (ディレクトリ優先はセカンダリフィールドより常に優先する)
@@ -92,6 +102,12 @@ fn sort_entries(entries: &mut Vec<FileEntry>, sort: &SortConfig) {
                 SortBy::Modified => a.modified.cmp(&b.modified),
                 SortBy::Size => a.size.cmp(&b.size),
                 SortBy::Created => a.created.cmp(&b.created),
+                SortBy::Frecency => {
+                    // Unknown paths score 0.0 so they sink to the bottom under Desc
+                    let sa = frecency.map_or(0.0, |s| s.score(&a.path));
+                    let sb = frecency.map_or(0.0, |s| s.score(&b.path));
+                    sa.total_cmp(&sb)
+                }
             };
             match sort.sort_order {
                 SortOrder::Asc => field_cmp,
