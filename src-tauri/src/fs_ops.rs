@@ -97,17 +97,21 @@ fn sort_entries(
         };
 
         dir_cmp.then_with(|| {
+            // Frecency has a fixed ordering that must not be inverted by sort_order:
+            // high score first, then A→Z for ties so unvisited files group predictably
+            // (frecencyはスコア降順→名前昇順が唯一の有用な並び順なのでsort_orderを適用しない)
+            if sort.sort_by == SortBy::Frecency {
+                let sa = frecency.map_or(0.0, |s| s.score(&a.path));
+                let sb = frecency.map_or(0.0, |s| s.score(&b.path));
+                return sb.total_cmp(&sa).then_with(|| a.name.cmp(&b.name));
+            }
+
             let field_cmp = match sort.sort_by {
                 SortBy::Name => a.name.cmp(&b.name),
                 SortBy::Modified => a.modified.cmp(&b.modified),
                 SortBy::Size => a.size.cmp(&b.size),
                 SortBy::Created => a.created.cmp(&b.created),
-                SortBy::Frecency => {
-                    // Unknown paths score 0.0 so they sink to the bottom under Desc
-                    let sa = frecency.map_or(0.0, |s| s.score(&a.path));
-                    let sb = frecency.map_or(0.0, |s| s.score(&b.path));
-                    sa.total_cmp(&sb)
-                }
+                SortBy::Frecency => unreachable!("handled above"),
             };
             match sort.sort_order {
                 SortOrder::Asc => field_cmp,
