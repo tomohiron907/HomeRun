@@ -18,6 +18,15 @@ dirs_first = true
 
 [directories]
 
+# ── Jump shortcuts (g + key) ─────────────────────────────────────
+# g の後にキーを押すと、設定したディレクトリへ即座にジャンプします。
+# (Press g followed by a key to jump to the configured directory.)
+#
+# [jumps]
+# h = "/Users/you"
+# d = "/Users/you/Downloads"
+# D = "/Users/you/Desktop"
+
 # ── Reserved for future use ──────────────────────────────────────
 # [keybindings]
 # navigate_parent = "h"

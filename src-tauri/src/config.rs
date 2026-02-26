@@ -62,6 +62,9 @@ struct RawAppConfig {
     // Keys are absolute path strings, matching the path argument passed by the frontend
     #[serde(default)]
     directories: HashMap<String, SortConfigPartial>,
+    // Single-character keys mapped to absolute directory paths for the g+key jump feature
+    #[serde(default)]
+    jumps: HashMap<String, String>,
     // Parsed but not used yet; kept so the file round-trips without data loss
     #[allow(dead_code)]
     keybindings: Option<toml::Value>,
@@ -73,6 +76,8 @@ pub struct AppConfig {
     defaults: SortConfig,
     // Normalised absolute paths → resolved SortConfig
     directories: HashMap<String, SortConfig>,
+    // Single-character key → absolute directory path, for the g+key jump shortcuts
+    pub jump_targets: HashMap<String, String>,
 }
 
 impl AppConfig {
@@ -120,6 +125,7 @@ pub fn load_or_init() -> AppConfig {
             AppConfig {
                 defaults: SortConfig::default(),
                 directories: HashMap::new(),
+                jump_targets: HashMap::new(),
             }
         }
     }
@@ -140,6 +146,7 @@ fn build_app_config(raw: RawAppConfig) -> AppConfig {
     AppConfig {
         defaults,
         directories,
+        jump_targets: raw.jumps,
     }
 }
 

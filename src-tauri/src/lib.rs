@@ -132,6 +132,7 @@ pub fn run() {
             commands::get_file_icon,
             commands::get_drag_icon_path,
             commands::record_access,
+            commands::get_jump_targets,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

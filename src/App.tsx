@@ -1,5 +1,6 @@
-import { useRef, useEffect } from "react";
+import { useRef, useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
+import { invoke } from "@tauri-apps/api/core";
 import ColumnView from "./components/ColumnView";
 import Preview from "./components/Preview";
 import { useFileState } from "./hooks/useFileState";
@@ -21,6 +22,21 @@ function App() {
     parentSelectedIndex,
   } = useFileState();
 
+  const [jumpTargets, setJumpTargets] = useState<Record<string, string>>({});
+
+  const loadJumpTargets = () => {
+    invoke<Record<string, string>>("get_jump_targets")
+      .then(setJumpTargets)
+      .catch(console.error);
+  };
+
+  // Load jump targets on mount and reload whenever the window is shown so that
+  // config.toml edits take effect without restarting the app
+  // (ウィンドウ表示のたびにリロードし、アプリ再起動なしでconfig変更を反映する)
+  useEffect(() => {
+    loadJumpTargets();
+  }, []);
+
   useKeybindings({
     selectedIndex,
     entriesCount: entries.length,
@@ -36,6 +52,8 @@ function App() {
       const entry = entries[selectedIndex];
       if (entry) openSelected(entry.path);
     },
+    jumpTargets,
+    jumpToDirectory: navigate,
   });
 
   // Focus the column view whenever the popup window is shown via the global shortcut,
@@ -44,6 +62,9 @@ function App() {
     let unlisten: (() => void) | undefined;
     listen("window-shown", () => {
       columnViewRef.current?.focus();
+      // Reload jump targets so edits made while the window was hidden take effect immediately
+      // (ウィンドウが非表示の間に編集した設定をウィンドウ表示時に即反映する)
+      loadJumpTargets();
     }).then((fn) => {
       unlisten = fn;
     });

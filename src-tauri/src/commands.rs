@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use crate::fs_ops::{self, FileEntry};
 
 #[tauri::command]
@@ -48,6 +50,13 @@ pub async fn open_file(path: String) -> Result<(), String> {
     tokio::task::spawn_blocking(move || open::that(&path).map_err(|e| e.to_string()))
         .await
         .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub fn get_jump_targets() -> HashMap<String, String> {
+    // Reload config on every call so edits to config.toml take effect without restarting
+    // (アプリ再起動なしで設定変更を反映するため毎回リロードする)
+    crate::config::load_or_init().jump_targets
 }
 
 #[tauri::command]
