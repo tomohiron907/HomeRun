@@ -127,12 +127,24 @@ export default function FavoritesPopup({
               // (ボリュームセクションの先頭にセパレータを挿入する)
               const showVolumeSeparator =
                 item.is_volume && (i === 0 || !favorites[i - 1].is_volume);
+              // Insert a "Cloud" section header before the first cloud entry
+              // (クラウドセクションの先頭にセパレータを挿入する)
+              const showCloudSeparator =
+                item.is_cloud && (i === 0 || !favorites[i - 1].is_cloud);
               return (
                 <div key={item.path}>
                   {showVolumeSeparator && (
                     <div className="flex items-center gap-2 px-4 pt-2 pb-1">
                       <span className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">
                         Volumes
+                      </span>
+                      <div className="flex-1 h-px bg-zinc-700" />
+                    </div>
+                  )}
+                  {showCloudSeparator && (
+                    <div className="flex items-center gap-2 px-4 pt-2 pb-1">
+                      <span className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">
+                        Cloud
                       </span>
                       <div className="flex-1 h-px bg-zinc-700" />
                     </div>
@@ -153,7 +165,14 @@ export default function FavoritesPopup({
                     }}
                     onMouseDown={() => onSelect(item)}
                   >
-                    {item.is_volume ? (
+                    {item.is_cloud ? (
+                      /* Cloud icon — sky-400 to distinguish from volumes (amber) and folders (blue)
+                         (クラウドはamberボリューム・blueフォルダと区別するためsky-400を使用) */
+                      <svg className="w-4 h-4 shrink-0 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                          d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z" />
+                      </svg>
+                    ) : item.is_volume ? (
                       /* External drive icon for removable volumes (リムーバブルディスクはドライブアイコンで表示) */
                       <svg
                         className="w-4 h-4 shrink-0 text-amber-400"

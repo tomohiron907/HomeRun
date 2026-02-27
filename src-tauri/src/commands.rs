@@ -255,28 +255,47 @@ pub struct FavoriteItemDto {
     pub name: String,
     pub path: String,
     pub is_volume: bool,
+    pub is_cloud: bool,
 }
 
 // Reload config on every call so edits to config.toml take effect without restarting the app
 // (アプリ再起動なしで設定変更を反映するため毎回リロードする)
 #[tauri::command]
 pub fn get_favorites() -> Vec<FavoriteItemDto> {
-    let mut items: Vec<FavoriteItemDto> = crate::config::load_or_init()
+    let config = crate::config::load_or_init();
+    let home = std::env::var("HOME").unwrap_or_default();
+
+    // Known cloud service names are handled by detect_cloud_service; all other entries are paths
+    // (クラウドサービス名はdetect_cloud_serviceで処理するため、パスとして扱わない)
+    const CLOUD_NAMES: &[&str] = &["iCloud Drive", "Google Drive", "OneDrive"];
+
+    let mut items: Vec<FavoriteItemDto> = config
         .favorites
         .directories
-        .into_iter()
+        .iter()
+        .filter(|d| !CLOUD_NAMES.contains(&d.as_str()))
         .map(|path| {
-            // Derive display name from basename (パスのbasename を表示名として使う)
-            let name = std::path::Path::new(&path)
+            let name = std::path::Path::new(path)
                 .file_name()
                 .and_then(|n| n.to_str())
-                .unwrap_or(&path)
+                .unwrap_or(path)
                 .to_string();
-            FavoriteItemDto { name, path, is_volume: false }
+            FavoriteItemDto { name, path: path.clone(), is_volume: false, is_cloud: false }
         })
         .collect();
 
     items.extend(list_removable_volumes());
+
+    // Detect cloud services in config order — only entries that are both listed and connected appear
+    // (設定に書かれたサービスのみを順番通りに接続確認し、接続済みのものだけ追加する)
+    let cloud_items: Vec<FavoriteItemDto> = config
+        .favorites
+        .directories
+        .iter()
+        .filter_map(|name| detect_cloud_service(name, &home))
+        .collect();
+    items.extend(cloud_items);
+
     items
 }
 
@@ -325,7 +344,7 @@ fn list_removable_volumes() -> Vec<FavoriteItemDto> {
         .map(|entry| {
             let name = entry.file_name().to_string_lossy().into_owned();
             let path = entry.path().to_string_lossy().into_owned();
-            FavoriteItemDto { name, path, is_volume: true }
+            FavoriteItemDto { name, path, is_volume: true, is_cloud: false }
         })
         .collect();
 
@@ -333,6 +352,69 @@ fn list_removable_volumes() -> Vec<FavoriteItemDto> {
     // (マウント順序が変わっても表示順が安定するよう名前順にソートする)
     volumes.sort_by(|a, b| a.name.cmp(&b.name));
     volumes
+}
+
+/// Resolve a single cloud service name (as written in config `directories`) to a FavoriteItemDto.
+/// Returns None when the service is not connected or the name is not a recognised cloud service.
+/// Checking directory content guards against entries that remain on disk after disconnection.
+/// (接続解除後もディレクトリが残るため、コンテンツ有無で接続済みか判断する)
+fn detect_cloud_service(name: &str, home: &str) -> Option<FavoriteItemDto> {
+    match name {
+        "iCloud Drive" => {
+            let path = format!("{home}/Library/Mobile Documents/com~apple~CloudDocs");
+            if is_connected_cloud_dir(&path) {
+                Some(FavoriteItemDto { name: name.to_string(), path, is_volume: false, is_cloud: true })
+            } else {
+                None
+            }
+        }
+        "Google Drive" => {
+            // Google Drive lives in ~/Library/CloudStorage/GoogleDrive-<account>/
+            // and places synced content under a locale-specific sub-directory
+            // (Googleドライブはアカウント名付きのサブディレクトリ配下にロケール依存の名前で配置される)
+            let cloud_dir = format!("{home}/Library/CloudStorage");
+            let entry = std::fs::read_dir(&cloud_dir).ok()?
+                .filter_map(|e| e.ok())
+                .find(|e| e.file_name().to_string_lossy().starts_with("GoogleDrive-"))?;
+            let base = entry.path().to_string_lossy().into_owned();
+            // Probe locale-specific My Drive sub-directory names before falling back to container
+            // (ロケール依存のサブディレクトリ名を順に試し、なければコンテナを使う)
+            let path = ["マイドライブ", "My Drive"]
+                .iter()
+                .map(|sub| format!("{base}/{sub}"))
+                .find(|p| std::path::Path::new(p).is_dir())
+                .unwrap_or(base);
+            if is_connected_cloud_dir(&path) {
+                Some(FavoriteItemDto { name: name.to_string(), path, is_volume: false, is_cloud: true })
+            } else {
+                None
+            }
+        }
+        "OneDrive" => {
+            // OneDrive lives in ~/Library/CloudStorage/OneDrive-<tenant>/
+            // (OneDriveはテナント名付きのサブディレクトリに配置される)
+            let cloud_dir = format!("{home}/Library/CloudStorage");
+            let entry = std::fs::read_dir(&cloud_dir).ok()?
+                .filter_map(|e| e.ok())
+                .find(|e| e.file_name().to_string_lossy().starts_with("OneDrive-"))?;
+            let path = entry.path().to_string_lossy().into_owned();
+            if is_connected_cloud_dir(&path) {
+                Some(FavoriteItemDto { name: name.to_string(), path, is_volume: false, is_cloud: true })
+            } else {
+                None
+            }
+        }
+        _ => None,
+    }
+}
+
+/// Returns true when `path` exists as a directory AND contains at least one entry.
+/// Checking for content guards against directories that remain after disconnection.
+/// (コンテンツチェックで接続解除後に残る空ディレクトリを除外する)
+fn is_connected_cloud_dir(path: &str) -> bool {
+    std::fs::read_dir(path)
+        .map(|mut d| d.next().is_some())
+        .unwrap_or(false)
 }
 
 /// Run `diskutil list -plist external physical` and extract MountPoint values.

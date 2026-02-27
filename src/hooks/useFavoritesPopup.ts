@@ -5,6 +5,7 @@ export interface FavoriteItem {
   name: string;
   path: string;
   is_volume: boolean;
+  is_cloud: boolean;
 }
 
 export function useFavoritesPopup() {

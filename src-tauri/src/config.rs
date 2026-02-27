@@ -278,8 +278,9 @@ fn default_favorites_config() -> FavoritesConfig {
 fn resolve_favorites_config(raw: RawFavoritesConfig) -> FavoritesConfig {
     match raw.directories {
         Some(dirs) => FavoritesConfig {
-            // Expand `~` so users can write "~/Downloads" in the config file
-            // (設定ファイルで ~/xxx と書けるよう $HOME に展開する)
+            // Expand `~` so users can write "~/Downloads" in the config file;
+            // cloud service names ("iCloud Drive" etc.) don't start with `~` so they pass through unchanged
+            // (クラウドサービス名は ~ で始まらないのでexpand_tildeを通しても変化しない)
             directories: dirs.into_iter().map(expand_tilde).collect(),
         },
         None => default_favorites_config(),

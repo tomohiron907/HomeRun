@@ -58,10 +58,17 @@ search_dirs = ["~"]   # デフォルト: ホームディレクトリ
 # Cmd+G で表示するお気に入りディレクトリ。未設定時は下記4つがデフォルト。
 # (Directories shown in the Cmd+G favorites popup. Defaults to the 4 below if omitted.)
 #
+# クラウドストレージはサービス名をそのまま書くと、接続中のときだけ Cloud セクションに表示されます。
+# (Add a cloud service name to show it only when connected.)
+# 対応サービス: "iCloud Drive" / "Google Drive" / "OneDrive"
+#
 [favorites]
 directories = [
     "~/Applications",
     "~/Downloads",
     "~/Desktop",
     "~/Documents",
+    # "iCloud Drive",
+    # "Google Drive",
+    # "OneDrive",
 ]
