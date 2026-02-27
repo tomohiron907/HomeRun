@@ -441,13 +441,14 @@ pub async fn build_search_index(
 #[tauri::command]
 pub fn fuzzy_search(
     query: String,
+    current_dir: String,
     index: tauri::State<'_, std::sync::Mutex<crate::search_index::SearchIndex>>,
 ) -> Result<Vec<crate::search_index::SearchResult>, String> {
     let max = crate::config::load_or_init().fuzzy_finder.max_results;
     Ok(index
         .lock()
         .map_err(|e| e.to_string())?
-        .search(&query, max))
+        .search(&query, max, &current_dir))
 }
 
 // Validate name then do an in-place rename using the parent directory as destination.

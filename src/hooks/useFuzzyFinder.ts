@@ -9,7 +9,7 @@ export interface FuzzyResult {
   score: number;
 }
 
-export function useFuzzyFinder() {
+export function useFuzzyFinder(currentPath: string) {
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQueryState] = useState("");
   const [results, setResults] = useState<FuzzyResult[]>([]);
@@ -52,13 +52,16 @@ export function useFuzzyFinder() {
     if (debounceRef.current !== null) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(async () => {
       try {
-        const hits = await invoke<FuzzyResult[]>("fuzzy_search", { query: q });
+        const hits = await invoke<FuzzyResult[]>("fuzzy_search", {
+          query: q,
+          currentDir: currentPath,
+        });
         setResults(hits);
       } catch (err) {
         console.error("fuzzy_search failed:", err);
       }
     }, 80);
-  }, []);
+  }, [currentPath]);
 
   const moveUp = useCallback(() => {
     setSelectedIndex((i) => Math.max(0, i - 1));

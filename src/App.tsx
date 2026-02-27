@@ -41,7 +41,7 @@ function App() {
     parentSelectedIndex,
   } = useFileState();
 
-  const fuzzyFinder = useFuzzyFinder();
+  const fuzzyFinder = useFuzzyFinder(currentPath);
   const favoritesPopup = useFavoritesPopup();
 
   const [pendingRename, setPendingRename] = useState<typeof entries[0] | null>(null);

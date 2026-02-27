@@ -93,7 +93,7 @@ impl SearchIndex {
     /// nucleo-matcher is CPU-bound but fast enough (~a few ms for 100k entries) that a
     /// dedicated thread is unnecessary for interactive use.
     /// (nucleo-matcherはCPUバウンドだがインタラクティブ用途なら専用スレッドは不要)
-    pub fn search(&mut self, query: &str, max: usize) -> Vec<SearchResult> {
+    pub fn search(&mut self, query: &str, max: usize, current_dir: &str) -> Vec<SearchResult> {
         if query.is_empty() {
             // Return the first `max` entries unsorted when there is no query so the user sees
             // something immediately on open without waiting for scoring
@@ -127,11 +127,14 @@ impl SearchIndex {
             })
             .collect();
 
-        // Sort by score descending, then by path depth ascending so that among equally-scored
-        // matches the shallowest paths (closer to the root) rise to the top
-        // (同スコアでは浅いパスを優先し、深い階層のファイルが埋もれないようにする)
+        // Entries in the current directory are surfaced first so the user finds nearby files
+        // immediately, then fall back to score and depth for everything else
+        // (現在ディレクトリのエントリを最優先し、次にスコア降順・深さ昇順で並べる)
         scored.sort_unstable_by(|a, b| {
-            b.0.cmp(&a.0)
+            let a_local = self.entries[a.1].parent_path == current_dir;
+            let b_local = self.entries[b.1].parent_path == current_dir;
+            b_local.cmp(&a_local)
+                .then_with(|| b.0.cmp(&a.0))
                 .then_with(|| self.entries[a.1].depth.cmp(&self.entries[b.1].depth))
         });
         scored.truncate(max);
