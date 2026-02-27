@@ -376,14 +376,27 @@ fn detect_cloud_service(name: &str, home: &str) -> Option<FavoriteItemDto> {
             let entry = std::fs::read_dir(&cloud_dir).ok()?
                 .filter_map(|e| e.ok())
                 .find(|e| e.file_name().to_string_lossy().starts_with("GoogleDrive-"))?;
-            let base = entry.path().to_string_lossy().into_owned();
-            // Probe locale-specific My Drive sub-directory names before falling back to container
-            // (ロケール依存のサブディレクトリ名を順に試し、なければコンテナを使う)
+            let base = entry.path();
+            // Use canonicalize() to obtain the true NFD filesystem path after is_dir() confirms
+            // existence. macOS path lookup is NFD/NFC-transparent, so is_dir() succeeds with our
+            // NFC source-code literal — but list_dir returns entry names in NFD. Without
+            // canonicalize the parent-column findIndex comparison (NFC != NFD) always fails,
+            // defaulting to index 0 and highlighting .Encrypted instead of マイドライブ.
+            // (macOSパス解決はNFD/NFC透過だがlist_dirのentry.nameはNFDで返る。
+            //  ソースコードのNFCリテラルをそのまま使うと親カラムのfindIndexが常に-1になる)
             let path = ["マイドライブ", "My Drive"]
                 .iter()
-                .map(|sub| format!("{base}/{sub}"))
-                .find(|p| std::path::Path::new(p).is_dir())
-                .unwrap_or(base);
+                .filter_map(|sub| {
+                    let candidate = base.join(sub);
+                    if candidate.is_dir() {
+                        candidate.canonicalize().ok()
+                    } else {
+                        None
+                    }
+                })
+                .next()
+                .map(|p| p.to_string_lossy().into_owned())
+                .unwrap_or_else(|| base.to_string_lossy().into_owned());
             if is_connected_cloud_dir(&path) {
                 Some(FavoriteItemDto { name: name.to_string(), path, is_volume: false, is_cloud: true })
             } else {

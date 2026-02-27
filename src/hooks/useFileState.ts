@@ -52,7 +52,13 @@ export function useFileState() {
     invoke<FileEntry[]>("list_dir", { path: parentPath })
       .then((result) => {
         setParentEntries(result);
-        const idx = result.findIndex((e) => e.name === currentDirName);
+        // Normalize both sides to NFC before comparing: macOS APFS stores filenames in NFD
+        // while paths constructed from hardcoded strings (e.g. Google Drive's "マイドライブ")
+        // arrive as NFC, so a raw === comparison would silently fail and fall back to index 0.
+        // (macOSはファイル名をNFDで保存するため、NFCパスと直接比較すると常に-1になる)
+        const norm = (s: string) => s.normalize();
+        const normalizedDirName = norm(currentDirName);
+        const idx = result.findIndex((e) => norm(e.name) === normalizedDirName);
         setParentSelectedIndex(idx >= 0 ? idx : 0);
       })
       .catch(() => setParentEntries([]));
