@@ -1,0 +1,35 @@
+import { useState, useCallback } from "react";
+import { invoke } from "@tauri-apps/api/core";
+
+export interface FavoriteItem {
+  name: string;
+  path: string;
+}
+
+export function useFavoritesPopup() {
+  const [isOpen, setIsOpen] = useState(false);
+  const [favorites, setFavorites] = useState<FavoriteItem[]>([]);
+  const [selectedIndex, setSelectedIndex] = useState(0);
+
+  const open = useCallback(async () => {
+    setIsOpen(true);
+    setSelectedIndex(0);
+    try {
+      const items = await invoke<FavoriteItem[]>("get_favorites");
+      setFavorites(items);
+    } catch (err) {
+      console.error("get_favorites failed:", err);
+    }
+  }, []);
+
+  const close = useCallback(() => setIsOpen(false), []);
+
+  const moveUp = useCallback(() => setSelectedIndex((i) => Math.max(0, i - 1)), []);
+
+  const moveDown = useCallback(
+    (count: number) => setSelectedIndex((i) => Math.min(count - 1, i + 1)),
+    []
+  );
+
+  return { isOpen, favorites, selectedIndex, open, close, moveUp, moveDown };
+}

@@ -88,6 +88,8 @@ struct RawAppConfig {
     keybindings: RawKeybindingsConfig,
     #[serde(default)]
     fuzzy_finder: RawFuzzyFinderConfig,
+    #[serde(default)]
+    favorites: RawFavoritesConfig,
 }
 
 #[derive(Debug, Deserialize, Default)]
@@ -107,6 +109,18 @@ pub struct FuzzyFinderConfig {
 }
 
 #[derive(Debug, Deserialize, Default)]
+struct RawFavoritesConfig {
+    directories: Option<Vec<String>>,
+}
+
+/// Fully-resolved favorites configuration; callers never need to deal with
+/// missing values after construction (解決済みのお気に入り設定でOption処理不要)
+#[derive(Debug, Clone)]
+pub struct FavoritesConfig {
+    pub directories: Vec<String>,
+}
+
+#[derive(Debug, Deserialize, Default)]
 struct RawKeybindingsConfig {
     delete: Option<String>,
     copy: Option<String>,
@@ -123,6 +137,7 @@ pub struct AppConfig {
     pub jump_targets: HashMap<String, String>,
     pub operation_keybindings: OperationKeybindings,
     pub fuzzy_finder: FuzzyFinderConfig,
+    pub favorites: FavoritesConfig,
 }
 
 impl AppConfig {
@@ -173,6 +188,7 @@ pub fn load_or_init() -> AppConfig {
                 jump_targets: HashMap::new(),
                 operation_keybindings: OperationKeybindings::default(),
                 fuzzy_finder: default_fuzzy_finder_config(),
+                favorites: default_favorites_config(),
             }
         }
     }
@@ -198,6 +214,7 @@ fn build_app_config(raw: RawAppConfig) -> AppConfig {
     };
 
     let fuzzy_finder = resolve_fuzzy_finder_config(raw.fuzzy_finder);
+    let favorites = resolve_favorites_config(raw.favorites);
 
     AppConfig {
         defaults,
@@ -205,6 +222,7 @@ fn build_app_config(raw: RawAppConfig) -> AppConfig {
         jump_targets: raw.jumps,
         operation_keybindings,
         fuzzy_finder,
+        favorites,
     }
 }
 
@@ -232,6 +250,29 @@ fn resolve_fuzzy_finder_config(raw: RawFuzzyFinderConfig) -> FuzzyFinderConfig {
         defaults.max_depth = max_depth;
     }
     defaults
+}
+
+fn default_favorites_config() -> FavoritesConfig {
+    let home = std::env::var("HOME").unwrap_or_default();
+    FavoritesConfig {
+        directories: vec![
+            format!("{home}/Applications"),
+            format!("{home}/Downloads"),
+            format!("{home}/Desktop"),
+            format!("{home}/Documents"),
+        ],
+    }
+}
+
+fn resolve_favorites_config(raw: RawFavoritesConfig) -> FavoritesConfig {
+    match raw.directories {
+        Some(dirs) => FavoritesConfig {
+            // Expand `~` so users can write "~/Downloads" in the config file
+            // (設定ファイルで ~/xxx と書けるよう $HOME に展開する)
+            directories: dirs.into_iter().map(expand_tilde).collect(),
+        },
+        None => default_favorites_config(),
+    }
 }
 
 fn expand_tilde(path: String) -> String {

@@ -42,3 +42,15 @@ paste  = "p"
 # search_dirs = ["~"]   # デフォルト: ホームディレクトリ
 # max_results = 100     # 最大表示件数
 # max_depth   = 5       # サブディレクトリの探索深度
+
+# ── Favorites (Cmd+G) ──────────────────────────────────────────────────────
+# Cmd+G で表示するお気に入りディレクトリ。未設定時は下記4つがデフォルト。
+# (Directories shown in the Cmd+G favorites popup. Defaults to the 4 below if omitted.)
+#
+# [favorites]
+# directories = [
+#     "~/Applications",
+#     "~/Downloads",
+#     "~/Desktop",
+#     "~/Documents",
+# ]

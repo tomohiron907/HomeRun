@@ -248,6 +248,34 @@ pub async fn move_file(src: String, dest_dir: String) -> Result<String, String> 
     .map_err(|e| e.to_string())?
 }
 
+// ── Favorites command ──────────────────────────────────────────────────────────
+
+#[derive(Serialize)]
+pub struct FavoriteItemDto {
+    pub name: String,
+    pub path: String,
+}
+
+// Reload config on every call so edits to config.toml take effect without restarting the app
+// (アプリ再起動なしで設定変更を反映するため毎回リロードする)
+#[tauri::command]
+pub fn get_favorites() -> Vec<FavoriteItemDto> {
+    crate::config::load_or_init()
+        .favorites
+        .directories
+        .into_iter()
+        .map(|path| {
+            // Derive display name from basename (パスのbasename を表示名として使う)
+            let name = std::path::Path::new(&path)
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or(&path)
+                .to_string();
+            FavoriteItemDto { name, path }
+        })
+        .collect()
+}
+
 // ── Fuzzy finder commands ──────────────────────────────────────────────────────
 
 /// Build (or refresh) the search index for the fuzzy finder.

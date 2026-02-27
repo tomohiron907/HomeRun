@@ -7,6 +7,7 @@ import ConfirmDialog from "./components/ConfirmDialog";
 import StagingArea from "./components/StagingArea";
 import FlyingClone from "./components/FlyingClone";
 import FuzzyFinder from "./components/FuzzyFinder";
+import FavoritesPopup from "./components/FavoritesPopup";
 import type { FlyingItemData } from "./components/FlyingClone";
 import { useFileState } from "./hooks/useFileState";
 import { useKeybindings } from "./hooks/useKeybindings";
@@ -14,6 +15,8 @@ import { useFileIcons, cacheKeyFor } from "./hooks/useFileIcons";
 import { useFileOperations } from "./hooks/useFileOperations";
 import { useFuzzyFinder } from "./hooks/useFuzzyFinder";
 import type { FuzzyResult } from "./hooks/useFuzzyFinder";
+import { useFavoritesPopup } from "./hooks/useFavoritesPopup";
+import type { FavoriteItem } from "./hooks/useFavoritesPopup";
 
 interface OperationKeybindings {
   delete: string;
@@ -39,6 +42,15 @@ function App() {
   } = useFileState();
 
   const fuzzyFinder = useFuzzyFinder();
+  const favoritesPopup = useFavoritesPopup();
+
+  const handleFavoritesSelect = useCallback(
+    (item: FavoriteItem) => {
+      favoritesPopup.close();
+      navigate(item.path);
+    },
+    [favoritesPopup, navigate]
+  );
 
   const handleFuzzyConfirm = useCallback(
     (result: FuzzyResult) => {
@@ -241,6 +253,8 @@ function App() {
     skipPaths: cutPaths,
     onOpenFuzzyFinder: fuzzyFinder.open,
     isFuzzyFinderOpen: fuzzyFinder.isOpen,
+    onOpenFavoritesPopup: favoritesPopup.open,
+    isFavoritesPopupOpen: favoritesPopup.isOpen,
   });
 
   // Focus the column view whenever the popup window is shown via the global shortcut,
@@ -330,6 +344,15 @@ function App() {
         onMoveDown={() => fuzzyFinder.moveDown(fuzzyFinder.results.length)}
         onConfirm={handleFuzzyConfirm}
         onClose={fuzzyFinder.close}
+      />
+      <FavoritesPopup
+        isOpen={favoritesPopup.isOpen}
+        favorites={favoritesPopup.favorites}
+        selectedIndex={favoritesPopup.selectedIndex}
+        onSelect={handleFavoritesSelect}
+        onClose={favoritesPopup.close}
+        onMoveUp={favoritesPopup.moveUp}
+        onMoveDown={() => favoritesPopup.moveDown(favoritesPopup.favorites.length)}
       />
     </div>
   );

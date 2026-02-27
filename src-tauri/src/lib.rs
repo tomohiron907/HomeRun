@@ -146,6 +146,7 @@ pub fn run() {
             commands::move_file,
             commands::build_search_index,
             commands::fuzzy_search,
+            commands::get_favorites,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

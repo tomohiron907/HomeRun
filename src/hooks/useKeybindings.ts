@@ -21,6 +21,8 @@ interface KeybindingOptions {
   skipPaths?: Set<string>;  // Paths to skip during j/k navigation (e.g. cut entries)
   onOpenFuzzyFinder: () => void;
   isFuzzyFinderOpen: boolean;
+  onOpenFavoritesPopup: () => void;
+  isFavoritesPopupOpen: boolean;
 }
 
 export function useKeybindings({
@@ -43,6 +45,8 @@ export function useKeybindings({
   skipPaths,
   onOpenFuzzyFinder,
   isFuzzyFinderOpen,
+  onOpenFavoritesPopup,
+  isFavoritesPopupOpen,
 }: KeybindingOptions) {
   // Track g-prefix state with a ref to avoid re-renders and stale closure issues
   // (useRefで管理することで再レンダリングなしかつ古いクロージャ問題を回避する)
@@ -60,11 +64,23 @@ export function useKeybindings({
       // (ファジーファインダーが開いている間はナビゲーションをすべて無効にする)
       if (isFuzzyFinderOpen) return;
 
+      // All navigation is disabled while the favorites popup has focus
+      // (お気に入りポップアップが開いている間はナビゲーションをすべて無効にする)
+      if (isFavoritesPopupOpen) return;
+
       // Cmd+F opens the fuzzy finder (standard find shortcut that users expect)
       // (標準的なfindショートカットなのでCmd+Fでファジーファインダーを開く)
       if (e.metaKey && e.key === "f") {
         e.preventDefault();
         onOpenFuzzyFinder();
+        return;
+      }
+
+      // Cmd+G opens the favorites popup; metaKey distinguishes it from bare `g` (g-prefix mode)
+      // (metaKeyでbare gとのg-prefixモードとの競合を防ぐ)
+      if (e.metaKey && e.key === "g") {
+        e.preventDefault();
+        onOpenFavoritesPopup();
         return;
       }
 
@@ -235,5 +251,7 @@ export function useKeybindings({
     skipPaths,
     onOpenFuzzyFinder,
     isFuzzyFinderOpen,
+    onOpenFavoritesPopup,
+    isFavoritesPopupOpen,
   ]);
 }
