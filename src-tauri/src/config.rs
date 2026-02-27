@@ -197,13 +197,16 @@ pub fn load_or_init() -> AppConfig {
 fn build_app_config(raw: RawAppConfig) -> AppConfig {
     let defaults = resolve_sort_config(&raw.defaults, SortConfig::default());
 
-    // Trim whitespace from keys so accidental leading/trailing spaces in the TOML
-    // don't silently prevent a per-directory rule from matching
-    // (TOMLのキーに誤って入ったスペースでマッチ失敗しないようトリムする)
+    // Trim whitespace and expand `~` from keys so that both "~/Downloads" and
+    // accidental surrounding spaces don't silently prevent a match
+    // (キーの ~ 展開とトリムで誤ったスペースや ~ 記法でもマッチ失敗しないようにする)
     let directories = raw
         .directories
         .into_iter()
-        .map(|(k, partial)| (k.trim().to_string(), resolve_sort_config(&partial, defaults)))
+        .map(|(k, partial)| {
+            let key = expand_tilde(k.trim().to_string());
+            (key, resolve_sort_config(&partial, defaults))
+        })
         .collect();
 
     let defaults_kb = OperationKeybindings::default();
@@ -216,10 +219,18 @@ fn build_app_config(raw: RawAppConfig) -> AppConfig {
     let fuzzy_finder = resolve_fuzzy_finder_config(raw.fuzzy_finder);
     let favorites = resolve_favorites_config(raw.favorites);
 
+    // Expand `~` in jump target values so users can write "~/Documents" in the config
+    // (ジャンプ先パスで ~ 記法を使えるよう $HOME に展開する)
+    let jump_targets = raw
+        .jumps
+        .into_iter()
+        .map(|(key, path)| (key, expand_tilde(path)))
+        .collect();
+
     AppConfig {
         defaults,
         directories,
-        jump_targets: raw.jumps,
+        jump_targets,
         operation_keybindings,
         fuzzy_finder,
         favorites,

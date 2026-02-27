@@ -11,8 +11,9 @@ dirs_first = true
 
 # Per-directory overrides — omitted fields fall back to [defaults].
 # Uncomment and edit an example below, then restart HomeRun.
+# ~ is expanded to your home directory.
 #
-# [directories."/Users/you/Downloads"]
+# [directories."~/Downloads"]
 # sort_by    = "modified"
 # sort_order = "desc"
 
@@ -23,9 +24,9 @@ dirs_first = true
 # (Press g followed by a key to jump to the configured directory.)
 #
 # [jumps]
-# h = "/Users/you"
-# d = "/Users/you/Downloads"
-# D = "/Users/you/Desktop"
+# h = "~"
+# d = "~/Downloads"
+# D = "~/Desktop"
 
 [keybindings]
 # dd: 選択中のファイル/ディレクトリをゴミ箱へ移動 (確認ダイアログあり)
