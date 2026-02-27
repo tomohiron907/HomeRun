@@ -353,6 +353,7 @@ function App() {
         onClose={favoritesPopup.close}
         onMoveUp={favoritesPopup.moveUp}
         onMoveDown={() => favoritesPopup.moveDown(favoritesPopup.favorites.length)}
+        onEject={favoritesPopup.eject}
       />
     </div>
   );

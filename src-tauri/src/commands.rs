@@ -378,6 +378,27 @@ fn external_disk_mount_points() -> Option<std::collections::HashSet<String>> {
     Some(mounts)
 }
 
+// Delegate to diskutil which handles unmounting all partitions and sending the eject signal,
+// matching macOS Finder's "Eject" behavior without requiring IOKit bindings.
+// (IOKitバインディングなしでFinderのEjectと同等の動作をdiskutilに委譲する)
+#[tauri::command]
+pub async fn eject_volume(path: String) -> Result<(), String> {
+    tokio::task::spawn_blocking(move || {
+        let output = std::process::Command::new("diskutil")
+            .args(["eject", &path])
+            .output()
+            .map_err(|e| e.to_string())?;
+        if output.status.success() {
+            Ok(())
+        } else {
+            let msg = String::from_utf8_lossy(&output.stderr).trim().to_string();
+            Err(msg)
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 // ── Fuzzy finder commands ──────────────────────────────────────────────────────
 
 /// Build (or refresh) the search index for the fuzzy finder.

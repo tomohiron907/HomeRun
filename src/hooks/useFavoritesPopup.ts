@@ -32,5 +32,18 @@ export function useFavoritesPopup() {
     []
   );
 
-  return { isOpen, favorites, selectedIndex, open, close, moveUp, moveDown };
+  const eject = useCallback(async (path: string) => {
+    try {
+      await invoke("eject_volume", { path });
+      // Refresh the list so the ejected volume disappears immediately
+      // (排出後すぐリストから消えるよう即時リロードする)
+      const items = await invoke<FavoriteItem[]>("get_favorites");
+      setFavorites(items);
+      setSelectedIndex((i) => Math.min(i, Math.max(0, items.length - 1)));
+    } catch (err) {
+      console.error("eject_volume failed:", err);
+    }
+  }, []);
+
+  return { isOpen, favorites, selectedIndex, open, close, moveUp, moveDown, eject };
 }

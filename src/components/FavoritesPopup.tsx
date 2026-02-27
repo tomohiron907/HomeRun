@@ -9,6 +9,7 @@ interface FavoritesPopupProps {
   onClose: () => void;
   onMoveUp: () => void;
   onMoveDown: () => void;
+  onEject: (path: string) => void;
 }
 
 export default function FavoritesPopup({
@@ -19,6 +20,7 @@ export default function FavoritesPopup({
   onClose,
   onMoveUp,
   onMoveDown,
+  onEject,
 }: FavoritesPopupProps) {
   const cardRef = useRef<HTMLDivElement>(null);
   const selectedRef = useRef<HTMLDivElement>(null);
@@ -175,12 +177,30 @@ export default function FavoritesPopup({
                     )}
                     <span className="font-bold text-sm truncate">{item.name}</span>
                     <span
-                      className={`text-xs truncate ${
+                      className={`text-xs truncate flex-1 ${
                         i === selectedIndex ? "text-blue-200" : "text-zinc-500"
                       }`}
                     >
                       {item.path}
                     </span>
+                    {item.is_volume && (
+                      /* Eject button — stopPropagation prevents the row's onMouseDown from firing
+                         (行のonMouseDownが発火しないようstopPropagationで伝播を止める) */
+                      <button
+                        className={`shrink-0 p-0.5 rounded hover:bg-white/10 ${
+                          i === selectedIndex ? "text-blue-200 hover:text-white" : "text-zinc-500 hover:text-zinc-300"
+                        }`}
+                        title="Eject"
+                        onMouseDown={(e) => {
+                          e.stopPropagation();
+                          onEject(item.path);
+                        }}
+                      >
+                        <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
+                          <path d="M5 16h14v2H5v-2zm7-11L4.5 14h15L12 5z" />
+                        </svg>
+                      </button>
+                    )}
                   </div>
                 </div>
               );
