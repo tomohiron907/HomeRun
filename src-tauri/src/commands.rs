@@ -254,13 +254,14 @@ pub async fn move_file(src: String, dest_dir: String) -> Result<String, String> 
 pub struct FavoriteItemDto {
     pub name: String,
     pub path: String,
+    pub is_volume: bool,
 }
 
 // Reload config on every call so edits to config.toml take effect without restarting the app
 // (アプリ再起動なしで設定変更を反映するため毎回リロードする)
 #[tauri::command]
 pub fn get_favorites() -> Vec<FavoriteItemDto> {
-    crate::config::load_or_init()
+    let mut items: Vec<FavoriteItemDto> = crate::config::load_or_init()
         .favorites
         .directories
         .into_iter()
@@ -271,9 +272,110 @@ pub fn get_favorites() -> Vec<FavoriteItemDto> {
                 .and_then(|n| n.to_str())
                 .unwrap_or(&path)
                 .to_string();
-            FavoriteItemDto { name, path }
+            FavoriteItemDto { name, path, is_volume: false }
         })
-        .collect()
+        .collect();
+
+    items.extend(list_removable_volumes());
+    items
+}
+
+/// Scan /Volumes/ and return mounted external volumes.
+/// Uses `diskutil list external physical` as an allowlist so that disk images (DMG mounts),
+/// recovery partitions, and other non-physical volumes are excluded automatically.
+/// Falls back to the symlink-only filter if diskutil is unavailable.
+/// (diskutil の外部物理ディスク一覧をallowlistにすることで、
+/// DMGマウントや回復パーティションをdiskutilに任せて除外する)
+fn list_removable_volumes() -> Vec<FavoriteItemDto> {
+    let external_mounts = external_disk_mount_points();
+
+    let Ok(read_dir) = std::fs::read_dir("/Volumes") else {
+        return vec![];
+    };
+
+    let mut volumes: Vec<FavoriteItemDto> = read_dir
+        .filter_map(|entry| entry.ok())
+        .filter(|entry| {
+            // Symlinks point to the internal system volume — skip them
+            // (シンボリックリンクは内蔵システムボリュームを指すためスキップする)
+            entry
+                .path()
+                .symlink_metadata()
+                .map(|m| !m.file_type().is_symlink())
+                .unwrap_or(false)
+        })
+        .filter(|entry| {
+            // Skip hidden volumes (e.g. .timemachine recovery partitions)
+            // (隠しボリュームはTime Machine回復パーティションなどのため除外する)
+            entry
+                .file_name()
+                .to_str()
+                .map(|n| !n.starts_with('.'))
+                .unwrap_or(false)
+        })
+        .filter(|entry| {
+            // When diskutil succeeded, only include paths it reported as external physical disks.
+            // Without this allowlist, disk images (e.g. /Volumes/dmg.XXXXXX) would also appear.
+            // (diskutilが成功した場合のみallowlistを使用し、DMGマウントを除外する)
+            match &external_mounts {
+                Some(mounts) => mounts.contains(entry.path().to_string_lossy().as_ref()),
+                None => true, // diskutil unavailable — fall back to symlink filter only
+            }
+        })
+        .map(|entry| {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let path = entry.path().to_string_lossy().into_owned();
+            FavoriteItemDto { name, path, is_volume: true }
+        })
+        .collect();
+
+    // Sort by name for stable ordering across mounts/unmounts
+    // (マウント順序が変わっても表示順が安定するよう名前順にソートする)
+    volumes.sort_by(|a, b| a.name.cmp(&b.name));
+    volumes
+}
+
+/// Run `diskutil list -plist external physical` and extract MountPoint values.
+/// Returns None if diskutil fails (caller falls back to a looser filter).
+/// "external physical" limits results to real hardware disks, excluding disk images and
+/// virtual disks created by hdiutil.
+/// (external physical フィルタで実ハードウェアのみに限定し、hdiutilの仮想ディスクを除外する)
+fn external_disk_mount_points() -> Option<std::collections::HashSet<String>> {
+    let output = std::process::Command::new("diskutil")
+        .args(["list", "-plist", "external", "physical"])
+        .output()
+        .ok()?;
+
+    if !output.status.success() {
+        return None;
+    }
+
+    // Parse MountPoint values from the plist XML by looking for the key-value pair pattern.
+    // A full plist parser is not needed: the `<key>MountPoint</key><string>…</string>` pattern
+    // is stable across all diskutil plist output versions.
+    // (正規のplistパーサ不要。キーと値のペアパターンのみ取得すれば十分)
+    let text = String::from_utf8_lossy(&output.stdout);
+    let mut mounts = std::collections::HashSet::new();
+    let mut next_is_mount = false;
+
+    for line in text.lines() {
+        let line = line.trim();
+        if line == "<key>MountPoint</key>" {
+            next_is_mount = true;
+        } else if next_is_mount {
+            next_is_mount = false;
+            if let Some(path) = line
+                .strip_prefix("<string>")
+                .and_then(|s| s.strip_suffix("</string>"))
+            {
+                if !path.is_empty() {
+                    mounts.insert(path.to_string());
+                }
+            }
+        }
+    }
+
+    Some(mounts)
 }
 
 // ── Fuzzy finder commands ──────────────────────────────────────────────────────

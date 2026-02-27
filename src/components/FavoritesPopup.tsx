@@ -120,42 +120,71 @@ export default function FavoritesPopup({
               Loading…
             </div>
           ) : (
-            favorites.map((item, i) => (
-              <div
-                key={item.path}
-                ref={i === selectedIndex ? selectedRef : undefined}
-                className={`flex items-center gap-3 px-4 py-2 cursor-pointer ${
-                  i === selectedIndex
-                    ? "bg-blue-600/80 text-white"
-                    : "text-zinc-300 hover:bg-zinc-800/50"
-                }`}
-                onMouseEnter={() => {
-                  // Update selection on hover so Enter confirms what the pointer is over
-                  // (ポインターが乗っている行をEnterで確定できるようhover時に選択更新)
-                  const diff = i - selectedIndex;
-                  if (diff > 0) for (let d = 0; d < diff; d++) onMoveDown();
-                  else if (diff < 0) for (let d = 0; d < -diff; d++) onMoveUp();
-                }}
-                onMouseDown={() => onSelect(item)}
-              >
-                {/* Folder icon */}
-                <svg
-                  className="w-4 h-4 shrink-0 text-blue-400"
-                  fill="currentColor"
-                  viewBox="0 0 20 20"
-                >
-                  <path d="M2 6a2 2 0 012-2h5l2 2h5a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V6z" />
-                </svg>
-                <span className="font-bold text-sm truncate">{item.name}</span>
-                <span
-                  className={`text-xs truncate ${
-                    i === selectedIndex ? "text-blue-200" : "text-zinc-500"
-                  }`}
-                >
-                  {item.path}
-                </span>
-              </div>
-            ))
+            favorites.map((item, i) => {
+              // Insert a "Volumes" section header before the first volume entry
+              // (ボリュームセクションの先頭にセパレータを挿入する)
+              const showVolumeSeparator =
+                item.is_volume && (i === 0 || !favorites[i - 1].is_volume);
+              return (
+                <div key={item.path}>
+                  {showVolumeSeparator && (
+                    <div className="flex items-center gap-2 px-4 pt-2 pb-1">
+                      <span className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">
+                        Volumes
+                      </span>
+                      <div className="flex-1 h-px bg-zinc-700" />
+                    </div>
+                  )}
+                  <div
+                    ref={i === selectedIndex ? selectedRef : undefined}
+                    className={`flex items-center gap-3 px-4 py-2 cursor-pointer ${
+                      i === selectedIndex
+                        ? "bg-blue-600/80 text-white"
+                        : "text-zinc-300 hover:bg-zinc-800/50"
+                    }`}
+                    onMouseEnter={() => {
+                      // Update selection on hover so Enter confirms what the pointer is over
+                      // (ポインターが乗っている行をEnterで確定できるようhover時に選択更新)
+                      const diff = i - selectedIndex;
+                      if (diff > 0) for (let d = 0; d < diff; d++) onMoveDown();
+                      else if (diff < 0) for (let d = 0; d < -diff; d++) onMoveUp();
+                    }}
+                    onMouseDown={() => onSelect(item)}
+                  >
+                    {item.is_volume ? (
+                      /* External drive icon for removable volumes (リムーバブルディスクはドライブアイコンで表示) */
+                      <svg
+                        className="w-4 h-4 shrink-0 text-amber-400"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                      >
+                        <rect x="2" y="6" width="20" height="14" rx="2" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2 10h20" />
+                        <circle cx="17" cy="15" r="1.5" fill="currentColor" stroke="none" />
+                      </svg>
+                    ) : (
+                      /* Folder icon for regular favorites (通常のお気に入りはフォルダアイコン) */
+                      <svg
+                        className="w-4 h-4 shrink-0 text-blue-400"
+                        fill="currentColor"
+                        viewBox="0 0 20 20"
+                      >
+                        <path d="M2 6a2 2 0 012-2h5l2 2h5a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V6z" />
+                      </svg>
+                    )}
+                    <span className="font-bold text-sm truncate">{item.name}</span>
+                    <span
+                      className={`text-xs truncate ${
+                        i === selectedIndex ? "text-blue-200" : "text-zinc-500"
+                      }`}
+                    >
+                      {item.path}
+                    </span>
+                  </div>
+                </div>
+              );
+            })
           )}
         </div>
 

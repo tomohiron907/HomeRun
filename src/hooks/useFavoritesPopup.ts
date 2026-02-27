@@ -4,6 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 export interface FavoriteItem {
   name: string;
   path: string;
+  is_volume: boolean;
 }
 
 export function useFavoritesPopup() {
