@@ -44,6 +44,8 @@ function App() {
   const fuzzyFinder = useFuzzyFinder();
   const favoritesPopup = useFavoritesPopup();
 
+  const [pendingRename, setPendingRename] = useState<typeof entries[0] | null>(null);
+
   const handleFavoritesSelect = useCallback(
     (item: FavoriteItem) => {
       favoritesPopup.close();
@@ -255,6 +257,11 @@ function App() {
     isFuzzyFinderOpen: fuzzyFinder.isOpen,
     onOpenFavoritesPopup: favoritesPopup.open,
     isFavoritesPopupOpen: favoritesPopup.isOpen,
+    onStartRename: () => {
+      const entry = entries[selectedIndex];
+      if (entry) setPendingRename(entry);
+    },
+    isRenameOpen: pendingRename !== null,
   });
 
   // Focus the column view whenever the popup window is shown via the global shortcut,
@@ -308,6 +315,13 @@ function App() {
           lastAction={lastAction}
           onAnimationDone={clearLastAction}
           cutPaths={cutPaths}
+          renamingPath={pendingRename?.path ?? null}
+          onRenameConfirm={async (newName) => {
+            await invoke("rename_file", { path: pendingRename!.path, newName });
+            setPendingRename(null);
+            reload();
+          }}
+          onRenameCancel={() => setPendingRename(null)}
         />
         <Preview entry={selectedEntry} className="flex-[3]" icons={icons} />
       </div>

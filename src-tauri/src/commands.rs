@@ -450,6 +450,30 @@ pub fn fuzzy_search(
         .search(&query, max))
 }
 
+// Validate name then do an in-place rename using the parent directory as destination.
+// Path separator injection ('/') and null bytes are rejected to prevent traversal attacks.
+// (パス区切り文字やNULバイトを拒否してパストラバーサル攻撃を防ぐ)
+#[tauri::command]
+pub async fn rename_file(path: String, new_name: String) -> Result<(), String> {
+    if new_name.contains('/') || new_name.contains('\0') || new_name.is_empty() {
+        return Err("invalid name".to_string());
+    }
+    tokio::task::spawn_blocking(move || {
+        let src = std::path::Path::new(&path);
+        let parent = src.parent().ok_or_else(|| "no parent dir".to_string())?;
+        let dest = parent.join(&new_name);
+        // Refuse to rename if the destination already exists — std::fs::rename silently
+        // overwrites on Unix, so we must guard explicitly before calling it.
+        // (Unixのrename(2)は上書きするため、呼び出す前に存在チェックが必要)
+        if dest.exists() {
+            return Err(format!("\"{}\" already exists", new_name));
+        }
+        std::fs::rename(src, dest).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 // Recursive directory copy needed because std::fs::copy only handles regular files
 // (std::fs::copyはディレクトリを扱えないため再帰コピーを自前で実装する)
 fn copy_dir_recursive(src: &std::path::Path, dest: &std::path::Path) -> Result<(), String> {

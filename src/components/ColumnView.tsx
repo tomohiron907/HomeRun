@@ -24,6 +24,9 @@ interface Props {
   lastAction?: StagingAction | null;  // Most recent staging action for triggering animations
   onAnimationDone?: () => void;       // Called when the staging animation finishes
   cutPaths?: Set<string>;  // Paths that have been cut — visually hidden from the column
+  renamingPath?: string | null;       // Path of the entry currently being renamed
+  onRenameConfirm?: (newName: string) => Promise<void>;
+  onRenameCancel?: () => void;
 }
 
 function formatSize(bytes: number): string {
@@ -45,6 +48,9 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
   lastAction,
   onAnimationDone,
   cutPaths,
+  renamingPath,
+  onRenameConfirm,
+  onRenameCancel,
 }, ref) {
   const selectedRef = useRef<HTMLDivElement>(null);
   const prevEntriesRef = useRef(entries);
@@ -220,7 +226,16 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
                 </span>
               );
             })()}
-            <span className="flex-1 truncate">{entry.name}</span>
+            {renamingPath === entry.path ? (
+              <RenameInput
+                initialName={entry.name}
+                isDir={entry.is_dir}
+                onConfirm={(n) => onRenameConfirm?.(n) ?? Promise.resolve()}
+                onCancel={() => onRenameCancel?.()}
+              />
+            ) : (
+              <span className="flex-1 truncate">{entry.name}</span>
+            )}
             {entry.is_dir ? (
               <span className={isSelected ? (isActive !== false ? "text-blue-200" : "text-zinc-400") : "text-zinc-600"}>›</span>
             ) : (
@@ -234,5 +249,69 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
     </div>
   );
 });
+
+function RenameInput({ initialName, isDir, onConfirm, onCancel }: {
+  initialName: string;
+  isDir: boolean;
+  onConfirm: (name: string) => Promise<void>;
+  onCancel: () => void;
+}) {
+  const [value, setValue] = useState(initialName);
+  const [error, setError] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  // Select basename only on mount, leaving the extension unselected — mirrors Finder behaviour
+  // (マウント時にベース名のみ選択し拡張子を非選択にする — Finderと同じ挙動)
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    const dotIndex = !isDir ? initialName.lastIndexOf(".") : -1;
+    const end = dotIndex > 0 ? dotIndex : initialName.length;
+    el.focus();
+    el.setSelectionRange(0, end);
+  }, []);
+
+  const commit = async () => {
+    const trimmed = value.trim();
+    if (!trimmed) return;
+    try {
+      await onConfirm(trimmed);
+    } catch (e) {
+      // Keep the input open and show the error so the user can choose a different name
+      // (エラー時は入力を閉じず別の名前を入力できるよう表示したままにする)
+      setError(e instanceof Error ? e.message : String(e));
+      inputRef.current?.focus();
+    }
+  };
+
+  return (
+    <span className="flex-1 flex flex-col min-w-0">
+      <input
+        ref={inputRef}
+        className={`bg-transparent outline-none border-b text-sm min-w-0 caret-white ${error ? "border-red-400" : "border-blue-400"}`}
+        value={value}
+        onChange={(e) => { setValue(e.target.value); setError(null); }}
+        onKeyDown={(e) => {
+          // Prevent global navigation from intercepting editing keys
+          // (編集中のキーがグローバルナビゲーションに横取りされないよう伝播を止める)
+          e.stopPropagation();
+          if (e.key === "Enter") {
+            e.preventDefault();
+            commit();
+          } else if (e.key === "Escape") {
+            e.preventDefault();
+            onCancel();
+          }
+        }}
+        onBlur={() => { if (!error) onCancel(); }}
+        onClick={(e) => e.stopPropagation()}
+        onDoubleClick={(e) => e.stopPropagation()}
+      />
+      {error && (
+        <span className="text-red-400 text-xs mt-0.5 whitespace-nowrap">{error}</span>
+      )}
+    </span>
+  );
+}
 
 export default ColumnView;

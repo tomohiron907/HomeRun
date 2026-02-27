@@ -23,6 +23,8 @@ interface KeybindingOptions {
   isFuzzyFinderOpen: boolean;
   onOpenFavoritesPopup: () => void;
   isFavoritesPopupOpen: boolean;
+  onStartRename: () => void;
+  isRenameOpen: boolean;
 }
 
 export function useKeybindings({
@@ -47,6 +49,8 @@ export function useKeybindings({
   isFuzzyFinderOpen,
   onOpenFavoritesPopup,
   isFavoritesPopupOpen,
+  onStartRename,
+  isRenameOpen,
 }: KeybindingOptions) {
   // Track g-prefix state with a ref to avoid re-renders and stale closure issues
   // (useRefで管理することで再レンダリングなしかつ古いクロージャ問題を回避する)
@@ -68,6 +72,10 @@ export function useKeybindings({
       // (お気に入りポップアップが開いている間はナビゲーションをすべて無効にする)
       if (isFavoritesPopupOpen) return;
 
+      // All navigation is disabled while an inline rename input is active
+      // (インラインリネーム入力中はすべてのナビゲーションを無効にする)
+      if (isRenameOpen) return;
+
       // Cmd+F opens the fuzzy finder (standard find shortcut that users expect)
       // (標準的なfindショートカットなのでCmd+Fでファジーファインダーを開く)
       if (e.metaKey && e.key === "f") {
@@ -81,6 +89,14 @@ export function useKeybindings({
       if (e.metaKey && e.key === "g") {
         e.preventDefault();
         onOpenFavoritesPopup();
+        return;
+      }
+
+      // Cmd+R mirrors Finder's inline rename shortcut
+      // (FinderのインラインリネームショートカットCmd+Rを踏襲する)
+      if (e.metaKey && e.key === "r") {
+        e.preventDefault();
+        onStartRename();
         return;
       }
 
@@ -253,5 +269,7 @@ export function useKeybindings({
     isFuzzyFinderOpen,
     onOpenFavoritesPopup,
     isFavoritesPopupOpen,
+    onStartRename,
+    isRenameOpen,
   ]);
 }
