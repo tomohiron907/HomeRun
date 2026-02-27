@@ -28,6 +28,9 @@ pub struct IndexedEntry {
     pub path: String,
     pub is_dir: bool,
     pub parent_path: String,
+    /// Number of path components, used to surface shallower results first among equal scores
+    /// (スコアが同じ場合に浅いパスを優先するためのコンポーネント数)
+    pub depth: usize,
 }
 
 // ── Fingerprint for cache invalidation ────────────────────────────────────────
@@ -124,8 +127,13 @@ impl SearchIndex {
             })
             .collect();
 
-        // Sort descending by score so the best match is first
-        scored.sort_unstable_by(|a, b| b.0.cmp(&a.0));
+        // Sort by score descending, then by path depth ascending so that among equally-scored
+        // matches the shallowest paths (closer to the root) rise to the top
+        // (同スコアでは浅いパスを優先し、深い階層のファイルが埋もれないようにする)
+        scored.sort_unstable_by(|a, b| {
+            b.0.cmp(&a.0)
+                .then_with(|| self.entries[a.1].depth.cmp(&self.entries[b.1].depth))
+        });
         scored.truncate(max);
 
         scored
@@ -178,12 +186,14 @@ pub fn collect_paths(config: &FuzzyFinderConfig) -> Vec<IndexedEntry> {
                 .and_then(|p| p.to_str())
                 .unwrap_or("")
                 .to_string();
+            let depth = path.components().count();
 
             entries.push(IndexedEntry {
                 name,
                 path: path.to_string_lossy().to_string(),
                 is_dir,
                 parent_path,
+                depth,
             });
         }
     }
