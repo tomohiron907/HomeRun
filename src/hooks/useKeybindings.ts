@@ -19,6 +19,8 @@ interface KeybindingOptions {
   clipboardCount: number;
   clearClipboard: () => void;
   skipPaths?: Set<string>;  // Paths to skip during j/k navigation (e.g. cut entries)
+  onOpenFuzzyFinder: () => void;
+  isFuzzyFinderOpen: boolean;
 }
 
 export function useKeybindings({
@@ -39,6 +41,8 @@ export function useKeybindings({
   clipboardCount,
   clearClipboard,
   skipPaths,
+  onOpenFuzzyFinder,
+  isFuzzyFinderOpen,
 }: KeybindingOptions) {
   // Track g-prefix state with a ref to avoid re-renders and stale closure issues
   // (useRefで管理することで再レンダリングなしかつ古いクロージャ問題を回避する)
@@ -52,6 +56,18 @@ export function useKeybindings({
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
+      // All navigation is disabled while the fuzzy finder has focus
+      // (ファジーファインダーが開いている間はナビゲーションをすべて無効にする)
+      if (isFuzzyFinderOpen) return;
+
+      // Cmd+F opens the fuzzy finder (standard find shortcut that users expect)
+      // (標準的なfindショートカットなのでCmd+Fでファジーファインダーを開く)
+      if (e.metaKey && e.key === "f") {
+        e.preventDefault();
+        onOpenFuzzyFinder();
+        return;
+      }
+
       // When g is pending, the next key selects the jump target instead of the normal action
       // (g入力待ち中は次のキーを通常アクションではなくジャンプターゲット選択として扱う)
       if (gPendingRef.current) {
@@ -138,6 +154,12 @@ export function useKeybindings({
       }
 
       switch (e.key) {
+        case "/":
+          // `/` mirrors Vim's search command and opens the fuzzy finder
+          // (Vimの検索コマンドと同じ `/` でファジーファインダーを開く)
+          e.preventDefault();
+          onOpenFuzzyFinder();
+          break;
         case "g":
           // Enter g-prefix mode; auto-cancel after 1 s to prevent stuck state
           // (1秒後に自動キャンセルしてgが宙ぶらりんになるのを防ぐ)
@@ -211,5 +233,7 @@ export function useKeybindings({
     clipboardCount,
     clearClipboard,
     skipPaths,
+    onOpenFuzzyFinder,
+    isFuzzyFinderOpen,
   ]);
 }

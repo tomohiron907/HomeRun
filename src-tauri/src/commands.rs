@@ -248,6 +248,57 @@ pub async fn move_file(src: String, dest_dir: String) -> Result<String, String> 
     .map_err(|e| e.to_string())?
 }
 
+// ── Fuzzy finder commands ──────────────────────────────────────────────────────
+
+/// Build (or refresh) the search index for the fuzzy finder.
+/// WalkDir I/O runs in spawn_blocking without holding the Mutex to avoid stalling the executor.
+/// The Mutex is only locked briefly to swap in the completed result.
+/// (WalkDirのI/OはMutexを保持せずspawn_blocking内で実行してexecutorを詰まらせない)
+#[tauri::command]
+pub async fn build_search_index(
+    index: tauri::State<'_, std::sync::Mutex<crate::search_index::SearchIndex>>,
+) -> Result<usize, String> {
+    let config = crate::config::load_or_init().fuzzy_finder;
+
+    // Skip the expensive walk when the index is already valid for the current config
+    // (設定が変わっていなければウォークをスキップしてすぐ返す)
+    {
+        let guard = index.lock().map_err(|e| e.to_string())?;
+        if guard.is_fresh_for(&config) {
+            return Ok(guard.entry_count());
+        }
+    }
+
+    let cfg = config.clone();
+    let entries =
+        tokio::task::spawn_blocking(move || crate::search_index::collect_paths(&cfg))
+            .await
+            .map_err(|e| e.to_string())?;
+
+    let count = entries.len();
+    index
+        .lock()
+        .map_err(|e| e.to_string())?
+        .store(entries, &config);
+    Ok(count)
+}
+
+/// Score the index against `query` and return the top results.
+/// nucleo scoring is CPU-bound but completes in a few ms for 100k entries,
+/// so a synchronous command avoids the overhead of spawning a task.
+/// (nucleo スコアリングは数ms以内に完了するため同期コマンドで十分)
+#[tauri::command]
+pub fn fuzzy_search(
+    query: String,
+    index: tauri::State<'_, std::sync::Mutex<crate::search_index::SearchIndex>>,
+) -> Result<Vec<crate::search_index::SearchResult>, String> {
+    let max = crate::config::load_or_init().fuzzy_finder.max_results;
+    Ok(index
+        .lock()
+        .map_err(|e| e.to_string())?
+        .search(&query, max))
+}
+
 // Recursive directory copy needed because std::fs::copy only handles regular files
 // (std::fs::copyはディレクトリを扱えないため再帰コピーを自前で実装する)
 fn copy_dir_recursive(src: &std::path::Path, dest: &std::path::Path) -> Result<(), String> {

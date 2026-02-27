@@ -102,6 +102,21 @@ export function useFileState() {
     }
   }, []);
 
+  // Navigate to the file's parent directory and place the cursor on the file.
+  // Used by the fuzzy finder so the user lands exactly on the selected entry.
+  // (ファジーファインダーから選択した際に親ディレクトリへ移動してカーソルをファイルに合わせる)
+  const jumpToFile = useCallback(
+    (filePath: string) => {
+      const parts = filePath.split("/").filter(Boolean);
+      const fileName = parts.at(-1) ?? "";
+      const parentPath = "/" + parts.slice(0, -1).join("/");
+      recordAccess(filePath);
+      setCurrentPath(parentPath);
+      void loadDir(parentPath, fileName);
+    },
+    [loadDir]
+  );
+
   return {
     currentPath,
     entries,
@@ -110,6 +125,7 @@ export function useFileState() {
     navigate,
     goUp,
     openSelected,
+    jumpToFile,
     isLoading,
     parentEntries,
     parentSelectedIndex,

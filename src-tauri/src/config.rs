@@ -86,6 +86,24 @@ struct RawAppConfig {
     jumps: HashMap<String, String>,
     #[serde(default)]
     keybindings: RawKeybindingsConfig,
+    #[serde(default)]
+    fuzzy_finder: RawFuzzyFinderConfig,
+}
+
+#[derive(Debug, Deserialize, Default)]
+struct RawFuzzyFinderConfig {
+    search_dirs: Option<Vec<String>>,
+    max_results: Option<usize>,
+    max_depth: Option<usize>,
+}
+
+/// Fully-resolved fuzzy finder configuration; callers never need to deal with
+/// missing values after construction (解決済みのファジーファインダー設定でOption処理不要)
+#[derive(Debug, Clone)]
+pub struct FuzzyFinderConfig {
+    pub search_dirs: Vec<String>,
+    pub max_results: usize,
+    pub max_depth: usize,
 }
 
 #[derive(Debug, Deserialize, Default)]
@@ -104,6 +122,7 @@ pub struct AppConfig {
     // Single-character key → absolute directory path, for the g+key jump shortcuts
     pub jump_targets: HashMap<String, String>,
     pub operation_keybindings: OperationKeybindings,
+    pub fuzzy_finder: FuzzyFinderConfig,
 }
 
 impl AppConfig {
@@ -153,6 +172,7 @@ pub fn load_or_init() -> AppConfig {
                 directories: HashMap::new(),
                 jump_targets: HashMap::new(),
                 operation_keybindings: OperationKeybindings::default(),
+                fuzzy_finder: default_fuzzy_finder_config(),
             }
         }
     }
@@ -177,11 +197,49 @@ fn build_app_config(raw: RawAppConfig) -> AppConfig {
         paste: raw.keybindings.paste.unwrap_or(defaults_kb.paste),
     };
 
+    let fuzzy_finder = resolve_fuzzy_finder_config(raw.fuzzy_finder);
+
     AppConfig {
         defaults,
         directories,
         jump_targets: raw.jumps,
         operation_keybindings,
+        fuzzy_finder,
+    }
+}
+
+fn default_fuzzy_finder_config() -> FuzzyFinderConfig {
+    let home = std::env::var("HOME").unwrap_or_default();
+    FuzzyFinderConfig {
+        search_dirs: vec![home],
+        max_results: 100,
+        max_depth: 5,
+    }
+}
+
+fn resolve_fuzzy_finder_config(raw: RawFuzzyFinderConfig) -> FuzzyFinderConfig {
+    let mut defaults = default_fuzzy_finder_config();
+
+    if let Some(dirs) = raw.search_dirs {
+        // Expand `~` to $HOME so users can write "~" in the config file
+        // (設定ファイルで ~ を使えるよう $HOME に展開する)
+        defaults.search_dirs = dirs.into_iter().map(expand_tilde).collect();
+    }
+    if let Some(max_results) = raw.max_results {
+        defaults.max_results = max_results;
+    }
+    if let Some(max_depth) = raw.max_depth {
+        defaults.max_depth = max_depth;
+    }
+    defaults
+}
+
+fn expand_tilde(path: String) -> String {
+    if path.starts_with('~') {
+        let home = std::env::var("HOME").unwrap_or_default();
+        format!("{}{}", home, &path[1..])
+    } else {
+        path
     }
 }
 

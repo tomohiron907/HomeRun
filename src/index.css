@@ -113,3 +113,23 @@ body {
 .animate-paste-out {
   animation: paste-slide-out 0.35s ease-in forwards;
 }
+
+/* ── Fuzzy Finder Animations (ファジーファインダーアニメーション) ── */
+
+/* Finder card entrance — scales up slightly and fades in for a Raycast-style feel
+   (Raycast風の入場アニメーション：わずかにスケールアップしながらフェードイン) */
+@keyframes finder-appear {
+  0% {
+    transform: scale(0.95);
+    opacity: 0;
+  }
+
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.animate-finder-appear {
+  animation: finder-appear 0.15s ease-out;
+}

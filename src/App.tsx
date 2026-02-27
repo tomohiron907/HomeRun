@@ -1,4 +1,4 @@
-import { useRef, useEffect, useState, useMemo } from "react";
+import { useRef, useEffect, useState, useMemo, useCallback } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { invoke } from "@tauri-apps/api/core";
 import ColumnView from "./components/ColumnView";
@@ -6,11 +6,14 @@ import Preview from "./components/Preview";
 import ConfirmDialog from "./components/ConfirmDialog";
 import StagingArea from "./components/StagingArea";
 import FlyingClone from "./components/FlyingClone";
+import FuzzyFinder from "./components/FuzzyFinder";
 import type { FlyingItemData } from "./components/FlyingClone";
 import { useFileState } from "./hooks/useFileState";
 import { useKeybindings } from "./hooks/useKeybindings";
 import { useFileIcons, cacheKeyFor } from "./hooks/useFileIcons";
 import { useFileOperations } from "./hooks/useFileOperations";
+import { useFuzzyFinder } from "./hooks/useFuzzyFinder";
+import type { FuzzyResult } from "./hooks/useFuzzyFinder";
 
 interface OperationKeybindings {
   delete: string;
@@ -29,10 +32,25 @@ function App() {
     navigate,
     goUp,
     openSelected,
+    jumpToFile,
     isLoading,
     parentEntries,
     parentSelectedIndex,
   } = useFileState();
+
+  const fuzzyFinder = useFuzzyFinder();
+
+  const handleFuzzyConfirm = useCallback(
+    (result: FuzzyResult) => {
+      fuzzyFinder.close();
+      if (result.is_dir) {
+        navigate(result.path);
+      } else {
+        jumpToFile(result.path);
+      }
+    },
+    [fuzzyFinder, navigate, jumpToFile]
+  );
 
   const [jumpTargets, setJumpTargets] = useState<Record<string, string>>({});
   const [operationBindings, setOperationBindings] =
@@ -221,6 +239,8 @@ function App() {
     clipboardCount: clipboard.length,
     clearClipboard,
     skipPaths: cutPaths,
+    onOpenFuzzyFinder: fuzzyFinder.open,
+    isFuzzyFinderOpen: fuzzyFinder.isOpen,
   });
 
   // Focus the column view whenever the popup window is shown via the global shortcut,
@@ -299,6 +319,18 @@ function App() {
         lastAction={lastAction}
       />
       <FlyingClone items={flyingItems} onComplete={removeFlyingItem} />
+      <FuzzyFinder
+        isOpen={fuzzyFinder.isOpen}
+        query={fuzzyFinder.query}
+        results={fuzzyFinder.results}
+        selectedIndex={fuzzyFinder.selectedIndex}
+        isIndexing={fuzzyFinder.isIndexing}
+        onQueryChange={fuzzyFinder.setQuery}
+        onMoveUp={fuzzyFinder.moveUp}
+        onMoveDown={() => fuzzyFinder.moveDown(fuzzyFinder.results.length)}
+        onConfirm={handleFuzzyConfirm}
+        onClose={fuzzyFinder.close}
+      />
     </div>
   );
 }

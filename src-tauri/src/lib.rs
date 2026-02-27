@@ -4,6 +4,7 @@ mod frecency;
 mod fs_ops;
 mod macos_icon;
 mod macos_preview;
+mod search_index;
 
 use tauri::{
     menu::{Menu, MenuItem},
@@ -30,6 +31,10 @@ pub fn run() {
             // it without re-reading the file on every call (アクセス履歴をStateとして登録し毎回ファイルを読まずに済むようにする)
             let frecency_store = crate::frecency::FrecencyStore::load();
             app.manage(std::sync::Mutex::new(frecency_store));
+
+            // Register an empty search index; the frontend populates it on first open
+            // (空のインデックスを登録しておき、フロントエンドが初回オープン時に構築する)
+            app.manage(std::sync::Mutex::new(crate::search_index::SearchIndex::new()));
 
             let window = app.get_webview_window("main").unwrap();
 
@@ -139,6 +144,8 @@ pub fn run() {
             commands::move_to_trash,
             commands::copy_file,
             commands::move_file,
+            commands::build_search_index,
+            commands::fuzzy_search,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
