@@ -1,4 +1,6 @@
+import { useEffect, useState } from "react";
 import type { StagingEntry } from "../types";
+import type { StagingAction } from "../hooks/useFileOperations";
 import { cacheKeyFor } from "../hooks/useFileIcons";
 
 const FALLBACK_DIR = "󰉋";
@@ -9,9 +11,26 @@ interface Props {
   onClear: () => void;
   onRemove: (path: string) => void;
   icons?: Map<string, string>;
+  lastAction?: StagingAction | null;
 }
 
-export default function StagingArea({ clipboard, onClear, onRemove, icons }: Props) {
+export default function StagingArea({ clipboard, onClear, onRemove, icons, lastAction }: Props) {
+  // When paste is triggered, all items get the paste-out animation
+  // (ペースト時に全アイテムにペーストアウトアニメーションを適用する)
+  const [isPasting, setIsPasting] = useState(false);
+
+  // Trigger paste-out animation when lastAction is paste
+  // (lastActionがpasteの時にペーストアウトアニメーションを発火する)
+  useEffect(() => {
+    if (lastAction?.type === "paste") {
+      setIsPasting(true);
+      const timer = setTimeout(() => setIsPasting(false), 400);
+      return () => clearTimeout(timer);
+    } else {
+      setIsPasting(false);
+    }
+  }, [lastAction]);
+
   if (clipboard.length === 0) return null;
 
   const cutCount = clipboard.filter((s) => s.operation === "cut").length;
@@ -24,7 +43,7 @@ export default function StagingArea({ clipboard, onClear, onRemove, icons }: Pro
   return (
     // z-40: below ConfirmDialog (z-50) so delete confirmation always appears on top
     // (z-40: ConfirmDialog(z-50)より低く、削除確認ダイアログが常に前面になる)
-    <div className="fixed bottom-4 right-4 z-40 w-64 bg-zinc-800 border border-zinc-600 rounded-xl shadow-2xl overflow-hidden">
+    <div data-staging-area className={`fixed bottom-4 right-4 z-40 w-64 bg-zinc-800 border border-zinc-600 rounded-xl shadow-2xl overflow-hidden ${isPasting ? "animate-paste-out" : ""}`}>
       {/* Header */}
       <div className="flex items-center justify-between px-3 py-2 border-b border-zinc-700/50">
         <span className="text-xs font-semibold text-zinc-300">{label}</span>
@@ -44,6 +63,7 @@ export default function StagingArea({ clipboard, onClear, onRemove, icons }: Pro
           const isCut = operation === "cut";
           return (
             <li
+              data-staging-item
               key={entry.path}
               className={`flex items-center gap-2 px-3 py-1 text-sm hover:bg-zinc-700/40 group ${isCut ? "opacity-50" : "text-zinc-300"}`}
             >

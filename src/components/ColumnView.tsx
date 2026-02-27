@@ -1,5 +1,6 @@
 import { forwardRef, useCallback, useEffect, useRef, useState } from "react";
 import type { FileEntry } from "../types";
+import type { StagingAction } from "../hooks/useFileOperations";
 import { cacheKeyFor } from "../hooks/useFileIcons";
 import { startDrag } from "@crabnebula/tauri-plugin-drag";
 import { invoke } from "@tauri-apps/api/core";
@@ -20,6 +21,8 @@ interface Props {
   flexClass?: string;  // Overrides the flex sizing of the root div; defaults to "flex-1"
   isActive?: boolean;  // When false, highlights use zinc instead of blue to show the column is not focused
   icons?: Map<string, string>;  // OS icon cache from useFileIcons(); falls back to Nerd Font glyphs while loading
+  lastAction?: StagingAction | null;  // Most recent staging action for triggering animations
+  onAnimationDone?: () => void;       // Called when the staging animation finishes
 }
 
 function formatSize(bytes: number): string {
@@ -38,10 +41,45 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
   flexClass,
   isActive,
   icons,
+  lastAction,
+  onAnimationDone,
 }, ref) {
   const selectedRef = useRef<HTMLDivElement>(null);
   const prevEntriesRef = useRef(entries);
   const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
+
+  // Track which entry paths are currently animating and their animation type
+  // (アニメーション中のエントリパスとタイプを追跡し、CSSクラスを切り替える)
+  const [animatingPath, setAnimatingPath] = useState<string | null>(null);
+  const [animationType, setAnimationType] = useState<"copy" | "cut" | null>(null);
+
+  // Trigger animation when lastAction changes for copy/cut
+  // (copy/cut時にlastActionの変化を検知してアニメーションを開始する)
+  useEffect(() => {
+    if (!lastAction || (lastAction.type !== "copy" && lastAction.type !== "cut")) {
+      setAnimatingPath(null);
+      setAnimationType(null);
+      return;
+    }
+    // Only animate entries in the active column
+    // (アクティブカラムのエントリのみアニメーションする)
+    if (isActive === false) return;
+
+    const targetPath = lastAction.path;
+    const found = entries.some((e) => e.path === targetPath);
+    if (!found) return;
+
+    setAnimatingPath(targetPath);
+    setAnimationType(lastAction.type);
+
+    const timer = setTimeout(() => {
+      setAnimatingPath(null);
+      setAnimationType(null);
+      onAnimationDone?.();
+    }, 400);
+
+    return () => clearTimeout(timer);
+  }, [lastAction]);
 
   // Use mousedown + mousemove to detect drag intent, distinguishing from simple clicks
   // (mousedown + mousemoveでドラッグ意図を検出し、単純クリックと区別する)
@@ -119,6 +157,15 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
         const selectedBg = isActive !== false
           ? "bg-blue-600/80 text-white"
           : "bg-zinc-700/60 text-zinc-300";
+
+        // Determine animation class based on the current staging action
+        // (ステージング操作に応じたアニメーションクラスを決定する)
+        let animClass = "";
+        if (animatingPath === entry.path) {
+          if (animationType === "copy") animClass = "animate-copy-flash";
+          else if (animationType === "cut") animClass = "animate-cut-slide";
+        }
+
         return (
           <div
             key={entry.path}
@@ -127,7 +174,7 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
             className={`flex items-center px-3 py-1 gap-2 text-sm cursor-pointer transition-opacity ${draggingIndex === index ? "opacity-40" : ""} ${isSelected
               ? selectedBg
               : "text-zinc-300 hover:bg-zinc-800/40"
-              }`}
+              } ${animClass}`}
             onClick={() => onSelect(index)}
             onDoubleClick={() => onNavigate(entry)}
           >

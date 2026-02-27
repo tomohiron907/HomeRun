@@ -24,10 +24,92 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(161, 161, 170, 0.3); /* zinc-400 at low opacity */
+  background: rgba(161, 161, 170, 0.3);
+  /* zinc-400 at low opacity */
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(161, 161, 170, 0.5);
+}
+
+/* ── Staging Animations (ステージングアニメーション) ── */
+
+/* Copy flash — briefly brightens the row to confirm the copy action
+   (コピー確認として行を一瞬明るくフラッシュさせる) */
+@keyframes copy-flash {
+  0% {
+    background-color: rgba(59, 130, 246, 0.5);
+  }
+
+  50% {
+    background-color: rgba(255, 255, 255, 0.25);
+  }
+
+  100% {
+    background-color: transparent;
+  }
+}
+
+.animate-copy-flash {
+  animation: copy-flash 0.4s ease-out;
+}
+
+/* Cut slide-out — slides the row rightward and fades to show it moved to staging
+   (行を右にスライド＆フェードさせてステージングへの移動を表現する) */
+@keyframes cut-slide-out {
+  0% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+
+  70% {
+    transform: translateX(40px);
+    opacity: 0.3;
+  }
+
+  100% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+.animate-cut-slide {
+  animation: cut-slide-out 0.4s ease-in-out;
+}
+
+/* Staging slide-in — new items in the staging area slide in from the right
+   (ステージングエリアに新規アイテムが右からスライドインする) */
+@keyframes staging-slide-in {
+  0% {
+    transform: translateX(30px);
+    opacity: 0;
+  }
+
+  100% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+.animate-staging-slide-in {
+  animation: staging-slide-in 0.35s ease-out;
+}
+
+/* Paste slide-out — staging area items slide leftward and fade when pasted
+   (ペースト時にステージングアイテムが左にスライドしてフェードアウトする) */
+@keyframes paste-slide-out {
+  0% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+
+  100% {
+    transform: translateX(-40px);
+    opacity: 0;
+  }
+}
+
+.animate-paste-out {
+  animation: paste-slide-out 0.35s ease-in forwards;
 }

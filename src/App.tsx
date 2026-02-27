@@ -5,9 +5,11 @@ import ColumnView from "./components/ColumnView";
 import Preview from "./components/Preview";
 import ConfirmDialog from "./components/ConfirmDialog";
 import StagingArea from "./components/StagingArea";
+import FlyingClone from "./components/FlyingClone";
+import type { FlyingItemData } from "./components/FlyingClone";
 import { useFileState } from "./hooks/useFileState";
 import { useKeybindings } from "./hooks/useKeybindings";
-import { useFileIcons } from "./hooks/useFileIcons";
+import { useFileIcons, cacheKeyFor } from "./hooks/useFileIcons";
 import { useFileOperations } from "./hooks/useFileOperations";
 
 interface OperationKeybindings {
@@ -39,15 +41,59 @@ function App() {
   const {
     clipboard,
     pendingDelete,
+    lastAction,
     copySelected,
     cutSelected,
     clearClipboard,
     removeFromClipboard,
+    clearLastAction,
     confirmDelete,
     cancelDelete,
     executeDelete,
     pasteToDir,
   } = useFileOperations();
+
+  // ── Flying clone state (フライングクローン管理) ──
+  const [flyingItems, setFlyingItems] = useState<FlyingItemData[]>([]);
+  const flyIdRef = useRef(0);
+
+  const addFlyingItem = (
+    entry: typeof entries[0],
+    sourceRect: DOMRect,
+    targetX: number,
+    targetY: number
+  ) => {
+    const iconUrl = icons?.get(cacheKeyFor(entry));
+    const id = flyIdRef.current++;
+    setFlyingItems((prev) => [...prev, { id, entry, iconUrl, sourceRect, targetX, targetY }]);
+  };
+
+  const removeFlyingItem = (id: number) => {
+    setFlyingItems((prev) => prev.filter((item) => item.id !== id));
+  };
+
+  // Calculate where the StagingArea is (or will appear) for the flying target
+  // (フライング先のStagingArea位置を算出する。初回はまだDOM未生成のため推定値を使う)
+  const getStagingTarget = (): { x: number; y: number } => {
+    const stagingEl = document.querySelector("[data-staging-area]");
+    if (stagingEl) {
+      const rect = stagingEl.getBoundingClientRect();
+      return { x: rect.left, y: rect.bottom - 30 };
+    }
+    // Staging area not mounted yet — predict its fixed position (bottom-4 right-4, w-64)
+    return { x: window.innerWidth - 16 - 256, y: window.innerHeight - 16 - 80 };
+  };
+
+  // Calculate the column view center for paste target
+  // (ペースト先としてカラムビュー中央の位置を算出する)
+  const getColumnTarget = (): { x: number; y: number } => {
+    const colEl = columnViewRef.current;
+    if (colEl) {
+      const rect = colEl.getBoundingClientRect();
+      return { x: rect.left + rect.width / 2 - 80, y: rect.top + rect.height / 2 };
+    }
+    return { x: 200, y: window.innerHeight / 2 };
+  };
 
   // Reload directory listing without changing path — used after delete/paste
   // (パスを変えずにディレクトリ一覧を再取得する — 削除・貼り付け後に使う)
@@ -93,18 +139,56 @@ function App() {
     operationBindings,
     copySelected: () => {
       const entry = entries[selectedIndex];
-      if (entry) copySelected(entry);
+      if (!entry) return;
+      // Skip flying clone if entry is already in clipboard (deduplicate)
+      // (重複エントリにはフライングクローンを生成しない)
+      if (clipboard.some((e) => e.entry.path === entry.path)) return;
+
+      const rowEl = columnViewRef.current?.children[selectedIndex] as HTMLElement | undefined;
+      const rowRect = rowEl?.getBoundingClientRect();
+      copySelected(entry);
+      if (rowRect) {
+        const target = getStagingTarget();
+        addFlyingItem(entry, rowRect, target.x, target.y);
+      }
     },
     cutSelected: () => {
       const entry = entries[selectedIndex];
-      if (entry) cutSelected(entry);
+      if (!entry) return;
+      if (clipboard.some((e) => e.entry.path === entry.path)) return;
+
+      const rowEl = columnViewRef.current?.children[selectedIndex] as HTMLElement | undefined;
+      const rowRect = rowEl?.getBoundingClientRect();
+      cutSelected(entry);
+      if (rowRect) {
+        const target = getStagingTarget();
+        addFlyingItem(entry, rowRect, target.x, target.y);
+      }
     },
     deleteSelected: () => {
       const entry = entries[selectedIndex];
       if (entry) confirmDelete(entry);
     },
     pasteToDir: () => {
-      if (clipboard.length > 0) pasteToDir(currentPath, reload);
+      if (clipboard.length === 0) return;
+
+      // Capture staging item positions before paste clears them
+      // (ペーストでクリアされる前にステージングアイテムの位置をキャプチャする)
+      const stagingItems = document.querySelectorAll("[data-staging-item]");
+      const colTarget = getColumnTarget();
+      stagingItems.forEach((el, i) => {
+        if (i < clipboard.length) {
+          const rect = el.getBoundingClientRect();
+          addFlyingItem(
+            clipboard[i].entry,
+            new DOMRect(rect.x, rect.y, rect.width, rect.height),
+            colTarget.x,
+            colTarget.y
+          );
+        }
+      });
+
+      pasteToDir(currentPath, reload);
     },
     clipboardCount: clipboard.length,
     clearClipboard,
@@ -158,6 +242,8 @@ function App() {
           }}
           isLoading={isLoading}
           icons={icons}
+          lastAction={lastAction}
+          onAnimationDone={clearLastAction}
         />
         <Preview entry={selectedEntry} className="flex-[3]" icons={icons} />
       </div>
@@ -180,7 +266,9 @@ function App() {
         onClear={clearClipboard}
         onRemove={removeFromClipboard}
         icons={icons}
+        lastAction={lastAction}
       />
+      <FlyingClone items={flyingItems} onComplete={removeFlyingItem} />
     </div>
   );
 }
