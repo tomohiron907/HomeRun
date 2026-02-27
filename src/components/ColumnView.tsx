@@ -23,6 +23,7 @@ interface Props {
   icons?: Map<string, string>;  // OS icon cache from useFileIcons(); falls back to Nerd Font glyphs while loading
   lastAction?: StagingAction | null;  // Most recent staging action for triggering animations
   onAnimationDone?: () => void;       // Called when the staging animation finishes
+  cutPaths?: Set<string>;  // Paths that have been cut — visually hidden from the column
 }
 
 function formatSize(bytes: number): string {
@@ -43,6 +44,7 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
   icons,
   lastAction,
   onAnimationDone,
+  cutPaths,
 }, ref) {
   const selectedRef = useRef<HTMLDivElement>(null);
   const prevEntriesRef = useRef(entries);
@@ -52,6 +54,26 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
   // (アニメーション中のエントリパスとタイプを追跡し、CSSクラスを切り替える)
   const [animatingPath, setAnimatingPath] = useState<string | null>(null);
   const [animationType, setAnimationType] = useState<"copy" | "cut" | null>(null);
+  // Paths whose cut animation has finished and should now be collapsed
+  // (カットアニメーション完了後に折りたたむパスの集合)
+  const [collapsedPaths, setCollapsedPaths] = useState<Set<string>>(new Set());
+
+  // Reset collapsed paths when cutPaths changes (e.g. clipboard cleared or paste completed)
+  // (クリップボードクリアやペースト完了時にcutPathsが変わったら折りたたみをリセットする)
+  useEffect(() => {
+    if (!cutPaths || cutPaths.size === 0) {
+      setCollapsedPaths(new Set());
+    } else {
+      // Keep only paths still in cutPaths
+      setCollapsedPaths((prev) => {
+        const next = new Set<string>();
+        for (const p of prev) {
+          if (cutPaths.has(p)) next.add(p);
+        }
+        return next;
+      });
+    }
+  }, [cutPaths]);
 
   // Trigger animation when lastAction changes for copy/cut
   // (copy/cut時にlastActionの変化を検知してアニメーションを開始する)
@@ -75,6 +97,11 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
     const timer = setTimeout(() => {
       setAnimatingPath(null);
       setAnimationType(null);
+      // Collapse the row after the cut animation finishes so it visually disappears
+      // (カットアニメーション後に行を折りたたんで視覚的に消す)
+      if (lastAction.type === "cut") {
+        setCollapsedPaths((prev) => new Set(prev).add(targetPath));
+      }
       onAnimationDone?.();
     }, 400);
 
@@ -166,15 +193,20 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
           else if (animationType === "cut") animClass = "animate-cut-slide";
         }
 
+        // Hide entries that have been cut and whose animation has completed
+        // (カット済みかつアニメーション完了のエントリを折りたたんで非表示にする)
+        const isCutHidden = cutPaths?.has(entry.path) && collapsedPaths.has(entry.path);
+
         return (
           <div
             key={entry.path}
             ref={isSelected ? selectedRef : null}
             onMouseDown={(e) => handleMouseDown(e, entry, index)}
-            className={`flex items-center px-3 py-1 gap-2 text-sm cursor-pointer transition-opacity ${draggingIndex === index ? "opacity-40" : ""} ${isSelected
+            className={`flex items-center px-3 gap-2 text-sm cursor-pointer ${draggingIndex === index ? "opacity-40" : ""} ${isSelected
               ? selectedBg
               : "text-zinc-300 hover:bg-zinc-800/40"
-              } ${animClass}`}
+              } ${animClass} ${isCutHidden ? "" : "py-1"}`}
+            style={isCutHidden ? { height: 0, opacity: 0, padding: 0, overflow: "hidden", transition: "height 0.3s, opacity 0.3s, padding 0.3s" } : undefined}
             onClick={() => onSelect(index)}
             onDoubleClick={() => onNavigate(entry)}
           >

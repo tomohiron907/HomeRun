@@ -1,4 +1,4 @@
-import { useRef, useEffect, useState } from "react";
+import { useRef, useEffect, useState, useMemo } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { invoke } from "@tauri-apps/api/core";
 import ColumnView from "./components/ColumnView";
@@ -119,9 +119,17 @@ function App() {
     loadOperationBindings();
   }, []);
 
+  // Paths that are staged for cut — used by ColumnView and keybinding navigation
+  // (カット操作でステージングされたパスの集合 — ColumnViewの非表示とj/kスキップに使用)
+  const cutPaths = useMemo(
+    () => new Set(clipboard.filter((s) => s.operation === "cut").map((s) => s.entry.path)),
+    [clipboard]
+  );
+
   useKeybindings({
     selectedIndex,
     entriesCount: entries.length,
+    entries,
     setSelectedIndex,
     navigate: () => {
       const entry = entries[selectedIndex];
@@ -164,6 +172,26 @@ function App() {
         const target = getStagingTarget();
         addFlyingItem(entry, rowRect, target.x, target.y);
       }
+
+      // After the cut animation collapses the row, move cursor to the next visible entry
+      // (カットアニメーションで行が折りたたまれた後、次の表示エントリにカーソルを移動する)
+      setTimeout(() => {
+        const allCutPaths = new Set([
+          ...clipboard.filter((s) => s.operation === "cut").map((s) => s.entry.path),
+          entry.path,
+        ]);
+        // Try below first, then above
+        let next = -1;
+        for (let i = selectedIndex + 1; i < entries.length; i++) {
+          if (!allCutPaths.has(entries[i].path)) { next = i; break; }
+        }
+        if (next === -1) {
+          for (let i = selectedIndex - 1; i >= 0; i--) {
+            if (!allCutPaths.has(entries[i].path)) { next = i; break; }
+          }
+        }
+        if (next !== -1) setSelectedIndex(next);
+      }, 420);
     },
     deleteSelected: () => {
       const entry = entries[selectedIndex];
@@ -192,6 +220,7 @@ function App() {
     },
     clipboardCount: clipboard.length,
     clearClipboard,
+    skipPaths: cutPaths,
   });
 
   // Focus the column view whenever the popup window is shown via the global shortcut,
@@ -244,6 +273,7 @@ function App() {
           icons={icons}
           lastAction={lastAction}
           onAnimationDone={clearLastAction}
+          cutPaths={cutPaths}
         />
         <Preview entry={selectedEntry} className="flex-[3]" icons={icons} />
       </div>

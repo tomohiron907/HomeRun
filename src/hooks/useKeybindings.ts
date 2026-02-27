@@ -4,6 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 interface KeybindingOptions {
   selectedIndex: number;
   entriesCount: number;
+  entries: { path: string }[];  // Needed to check skip paths by index
   setSelectedIndex: (index: number) => void;
   navigate: () => void;
   goUp: () => void;
@@ -17,11 +18,13 @@ interface KeybindingOptions {
   pasteToDir: () => void;
   clipboardCount: number;
   clearClipboard: () => void;
+  skipPaths?: Set<string>;  // Paths to skip during j/k navigation (e.g. cut entries)
 }
 
 export function useKeybindings({
   selectedIndex,
   entriesCount,
+  entries,
   setSelectedIndex,
   navigate,
   goUp,
@@ -35,6 +38,7 @@ export function useKeybindings({
   pasteToDir,
   clipboardCount,
   clearClipboard,
+  skipPaths,
 }: KeybindingOptions) {
   // Track g-prefix state with a ref to avoid re-renders and stale closure issues
   // (useRefで管理することで再レンダリングなしかつ古いクロージャ問題を回避する)
@@ -144,14 +148,24 @@ export function useKeybindings({
             gTimerRef.current = null;
           }, 1000);
           break;
-        case "j":
+        case "j": {
           e.preventDefault();
-          setSelectedIndex(Math.min(selectedIndex + 1, entriesCount - 1));
+          // Skip hidden (cut) entries when moving down
+          // (下移動時にカット済み非表示エントリをスキップする)
+          let next = selectedIndex + 1;
+          while (next < entriesCount && skipPaths?.has(entries[next]?.path)) next++;
+          if (next < entriesCount) setSelectedIndex(next);
           break;
-        case "k":
+        }
+        case "k": {
           e.preventDefault();
-          setSelectedIndex(Math.max(selectedIndex - 1, 0));
+          // Skip hidden (cut) entries when moving up
+          // (上移動時にカット済み非表示エントリをスキップする)
+          let prev = selectedIndex - 1;
+          while (prev >= 0 && skipPaths?.has(entries[prev]?.path)) prev--;
+          if (prev >= 0) setSelectedIndex(prev);
           break;
+        }
         case "l":
           e.preventDefault();
           navigate();
@@ -182,6 +196,7 @@ export function useKeybindings({
   }, [
     selectedIndex,
     entriesCount,
+    entries,
     setSelectedIndex,
     navigate,
     goUp,
@@ -195,5 +210,6 @@ export function useKeybindings({
     pasteToDir,
     clipboardCount,
     clearClipboard,
+    skipPaths,
   ]);
 }
