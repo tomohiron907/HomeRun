@@ -144,8 +144,13 @@ impl AppConfig {
     /// Return the sort config for `path`, preferring a per-directory override
     /// when one exists, falling back to [defaults] otherwise.
     pub fn sort_config_for(&self, path: &str) -> SortConfig {
+        // Normalize trailing slash so "/foo/" and "/foo" resolve to the same config entry.
+        // $HOME has no trailing slash but config keys written as "~/" gain one after expand_tilde,
+        // causing a silent mismatch at startup that reverts to the default sort.
+        // (起動時に $HOME のスラッシュなしパスと設定キー "~/" のスラッシュありが不一致になるのを防ぐ)
+        let normalized = strip_trailing_slash(path);
         self.directories
-            .get(path)
+            .get(normalized)
             .copied()
             .unwrap_or(self.defaults)
     }
@@ -197,14 +202,17 @@ pub fn load_or_init() -> AppConfig {
 fn build_app_config(raw: RawAppConfig) -> AppConfig {
     let defaults = resolve_sort_config(&raw.defaults, SortConfig::default());
 
-    // Trim whitespace and expand `~` from keys so that both "~/Downloads" and
-    // accidental surrounding spaces don't silently prevent a match
-    // (キーの ~ 展開とトリムで誤ったスペースや ~ 記法でもマッチ失敗しないようにする)
+    // Trim whitespace, expand `~`, and strip trailing slashes from keys so that
+    // "~/Downloads", "~/Downloads/", and accidental spaces all match the same entry.
+    // Trailing slashes arise naturally when config uses "~/" which expand_tilde turns
+    // into "/Users/name/" — stripping here keeps keys consistent with the paths the
+    // frontend sends (which never have a trailing slash except for root "/").
+    // (設定の "~/" がexpand_tildeで末尾スラッシュ付きになるため、ここで正規化してパスと一致させる)
     let directories = raw
         .directories
         .into_iter()
         .map(|(k, partial)| {
-            let key = expand_tilde(k.trim().to_string());
+            let key = strip_trailing_slash(&expand_tilde(k.trim().to_string())).to_string();
             (key, resolve_sort_config(&partial, defaults))
         })
         .collect();
@@ -293,6 +301,18 @@ fn expand_tilde(path: String) -> String {
         format!("{}{}", home, &path[1..])
     } else {
         path
+    }
+}
+
+/// Strip trailing slash unless the path is the filesystem root "/".
+/// Used to normalise both config keys and lookup paths so that "/foo/" and "/foo"
+/// refer to the same directory entry without requiring callers to be slash-aware.
+/// (ルート "/" を除いて末尾スラッシュを除去し、設定キーとパスの不一致を防ぐ)
+fn strip_trailing_slash(path: &str) -> &str {
+    if path == "/" {
+        path
+    } else {
+        path.trim_end_matches('/')
     }
 }
 

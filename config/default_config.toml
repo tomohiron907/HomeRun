@@ -23,7 +23,7 @@ sort_by    = "frecency"
 sort_order = "desc"
 dirs_first = false
 
-[directories."~/"]
+[directories."~"]
 sort_by    = "frecency"
 sort_order = "desc"
 dirs_first = false
