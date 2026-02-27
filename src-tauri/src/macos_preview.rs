@@ -7,8 +7,8 @@ pub fn thumbnail_for_path(path: &str, max_size: f64) -> Result<String, String> {
     use base64::Engine;
     use objc2::AllocAnyThread;
     use objc2_app_kit::{
-        NSBitmapImageFileType, NSBitmapImageRep, NSCompositingOperation, NSDeviceRGBColorSpace,
-        NSGraphicsContext, NSImage,
+        NSBezierPath, NSBitmapImageFileType, NSBitmapImageRep, NSColor, NSCompositingOperation,
+        NSDeviceRGBColorSpace, NSGraphicsContext, NSImage,
     };
     use objc2_foundation::{NSDictionary, NSPoint, NSRect, NSSize, NSString};
 
@@ -68,6 +68,13 @@ pub fn thumbnail_for_path(path: &str, max_size: f64) -> Result<String, String> {
     NSGraphicsContext::setCurrentContext(Some(&ctx));
 
     let target_rect = NSRect::new(NSPoint::new(0.0, 0.0), target_size);
+
+    // Fill with opaque white before drawing so PDF pages rendered without an explicit
+    // background don't show through as transparent in the UI
+    // (明示的な背景色を持たないPDFが透明になるのを防ぐため描画前に白で塗りつぶす)
+    NSColor::whiteColor().setFill();
+    NSBezierPath::fillRect(target_rect);
+
     // Zero fromRect means "use the entire source image" per NSImage documentation
     // (fromRectにゼロを渡すことでNSImageのドキュメント通りソース全体を使う)
     let zero_rect = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(0.0, 0.0));
