@@ -42,9 +42,9 @@ export default function Preview({ entry, className, icons }: Props) {
         {(() => {
           const url = icons?.get(cacheKeyFor(entry));
           return url ? (
-            <img src={url} alt="" aria-hidden className="w-10 h-10 object-contain" />
+            <img src={url} alt="" aria-hidden className="w-50 h-50 object-contain" />
           ) : (
-            <span className="text-3xl">{entry.is_dir ? FALLBACK_DIR : FALLBACK_FILE}</span>
+            <span className="text-5xl">{entry.is_dir ? FALLBACK_DIR : FALLBACK_FILE}</span>
           );
         })()}
       </div>
