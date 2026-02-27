@@ -6,3 +6,10 @@ export interface FileEntry {
   modified: number; // Unix timestamp in seconds, matches Rust u64
   extension: string;
 }
+
+export type ClipboardOperation = "copy" | "cut";
+
+export interface StagingEntry {
+  entry: FileEntry;
+  operation: ClipboardOperation;
+}

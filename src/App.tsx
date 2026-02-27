@@ -40,6 +40,7 @@ function App() {
     clipboard,
     pendingDelete,
     copySelected,
+    cutSelected,
     clearClipboard,
     removeFromClipboard,
     confirmDelete,
@@ -93,6 +94,10 @@ function App() {
     copySelected: () => {
       const entry = entries[selectedIndex];
       if (entry) copySelected(entry);
+    },
+    cutSelected: () => {
+      const entry = entries[selectedIndex];
+      if (entry) cutSelected(entry);
     },
     deleteSelected: () => {
       const entry = entries[selectedIndex];

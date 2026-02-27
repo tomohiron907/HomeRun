@@ -12,6 +12,7 @@ interface KeybindingOptions {
   jumpToDirectory: (path: string) => void;
   operationBindings: { delete: string; copy: string; paste: string };
   copySelected: () => void;
+  cutSelected: () => void;
   deleteSelected: () => void;
   pasteToDir: () => void;
   clipboardCount: number;
@@ -29,6 +30,7 @@ export function useKeybindings({
   jumpToDirectory,
   operationBindings,
   copySelected,
+  cutSelected,
   deleteSelected,
   pasteToDir,
   clipboardCount,
@@ -60,10 +62,15 @@ export function useKeybindings({
         return;
       }
 
-      // Command+C / Command+V — system shortcuts for copy/paste
+      // Command+C / Command+X / Command+V — system shortcuts for copy/cut/paste
       if (e.metaKey && e.key === "c") {
         e.preventDefault();
         copySelected();
+        return;
+      }
+      if (e.metaKey && e.key === "x") {
+        e.preventDefault();
+        cutSelected();
         return;
       }
       if (e.metaKey && e.key === "v") {
@@ -183,6 +190,7 @@ export function useKeybindings({
     jumpToDirectory,
     operationBindings,
     copySelected,
+    cutSelected,
     deleteSelected,
     pasteToDir,
     clipboardCount,

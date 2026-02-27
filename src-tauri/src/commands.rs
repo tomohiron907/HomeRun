@@ -190,6 +190,64 @@ pub async fn copy_file(src: String, dest_dir: String) -> Result<String, String> 
     .map_err(|e| e.to_string())?
 }
 
+// Try atomic rename first; fall back to copy+delete for cross-device moves (EXDEV)
+// (同一ファイルシステムではrenameがアトミック、クロスデバイスの場合はコピー後に元を削除)
+#[tauri::command]
+pub async fn move_file(src: String, dest_dir: String) -> Result<String, String> {
+    tokio::task::spawn_blocking(move || {
+        let src_path = std::path::Path::new(&src);
+        let file_name = src_path
+            .file_name()
+            .ok_or_else(|| "invalid source path".to_string())?;
+        let mut dest = std::path::PathBuf::from(&dest_dir).join(file_name);
+
+        // Auto-rename on conflict using macOS Finder convention ("name copy.ext", "name copy 2.ext")
+        // (名前競合時はFinder形式でリネームする)
+        if dest.exists() {
+            let stem = src_path
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or("");
+            let ext = src_path
+                .extension()
+                .and_then(|s| s.to_str())
+                .unwrap_or("");
+            let mut n = 1u32;
+            loop {
+                let suffix = if n > 1 { format!(" {n}") } else { String::new() };
+                let candidate = if ext.is_empty() {
+                    format!("{stem} copy{suffix}")
+                } else {
+                    format!("{stem} copy{suffix}.{ext}")
+                };
+                dest = std::path::PathBuf::from(&dest_dir).join(candidate);
+                if !dest.exists() {
+                    break;
+                }
+                n += 1;
+            }
+        }
+
+        // rename is preferred (atomic, instant on same volume); copy+delete handles cross-volume
+        // (renameは同一ボリューム内でアトミック; クロスボリュームはコピー後に元を削除)
+        if std::fs::rename(src_path, &dest).is_err() {
+            if src_path.is_dir() {
+                copy_dir_recursive(src_path, &dest)?;
+                std::fs::remove_dir_all(src_path).map_err(|e| e.to_string())?;
+            } else {
+                std::fs::copy(src_path, &dest).map_err(|e| e.to_string())?;
+                std::fs::remove_file(src_path).map_err(|e| e.to_string())?;
+            }
+        }
+
+        dest.to_str()
+            .map(|s| s.to_string())
+            .ok_or_else(|| "path encoding error".to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 // Recursive directory copy needed because std::fs::copy only handles regular files
 // (std::fs::copyはディレクトリを扱えないため再帰コピーを自前で実装する)
 fn copy_dir_recursive(src: &std::path::Path, dest: &std::path::Path) -> Result<(), String> {

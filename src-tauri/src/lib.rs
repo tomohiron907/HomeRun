@@ -138,6 +138,7 @@ pub fn run() {
             commands::get_operation_keybindings,
             commands::move_to_trash,
             commands::copy_file,
+            commands::move_file,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
