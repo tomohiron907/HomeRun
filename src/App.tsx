@@ -77,7 +77,7 @@ function App() {
   const selectedEntry = entries[selectedIndex] ?? null;
 
   return (
-    <div className="flex flex-col h-screen bg-zinc-900/5 text-zinc-100 font-mono select-none rounded-xl overflow-hidden border border-white/40">
+    <div className={`flex flex-col h-screen bg-zinc-900/5 text-zinc-100 font-mono select-none rounded-xl overflow-hidden border ${import.meta.env.DEV ? "border-2 border-blue-300" : "border-white/40"}`}>
       <div className="flex flex-1 overflow-hidden">
         {/* Parent directory column — keyboard inactive, click navigates into that directory */}
         <ColumnView
@@ -85,7 +85,7 @@ function App() {
           isActive={false}
           entries={parentEntries}
           selectedIndex={parentSelectedIndex}
-          onSelect={() => {}}
+          onSelect={() => { }}
           onNavigate={(entry) => { if (entry.is_dir) navigate(entry.path); }}
           isLoading={false}
           icons={icons}
