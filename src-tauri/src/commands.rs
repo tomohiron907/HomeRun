@@ -1,6 +1,17 @@
 use std::collections::HashMap;
 
+use serde::Serialize;
+
 use crate::fs_ops::{self, FileEntry};
+
+// ── File operation types ──────────────────────────────────────────────────────
+
+#[derive(Serialize)]
+pub struct OperationKeybindingsDto {
+    pub delete: String,
+    pub copy: String,
+    pub paste: String,
+}
 
 #[tauri::command]
 pub async fn list_dir(
@@ -100,4 +111,98 @@ pub async fn get_file_thumbnail(path: String) -> Result<String, String> {
     tokio::task::spawn_blocking(move || crate::macos_preview::thumbnail_for_path(&path, 300.0))
         .await
         .map_err(|e| e.to_string())?
+}
+
+// Reload config on every call so edits to config.toml take effect without restarting the app
+// (アプリ再起動なしで設定変更を反映するため毎回リロードする)
+#[tauri::command]
+pub fn get_operation_keybindings() -> OperationKeybindingsDto {
+    let kb = crate::config::load_or_init().operation_keybindings;
+    OperationKeybindingsDto {
+        delete: kb.delete,
+        copy: kb.copy,
+        paste: kb.paste,
+    }
+}
+
+// Use trash crate for safe deletion — sends to OS recycle bin instead of permanent removal
+// (trash crateでOSのゴミ箱に移動し、恒久削除を避ける)
+#[tauri::command]
+pub async fn move_to_trash(path: String) -> Result<(), String> {
+    tokio::task::spawn_blocking(move || trash::delete(&path).map_err(|e| e.to_string()))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+// Returns the destination path so the frontend can refresh the exact directory and
+// select the newly-created copy (コピー先パスを返すことでフロントエンドが新しいファイルを選択できるようにする)
+#[tauri::command]
+pub async fn copy_file(src: String, dest_dir: String) -> Result<String, String> {
+    tokio::task::spawn_blocking(move || {
+        let src_path = std::path::Path::new(&src);
+        let file_name = src_path
+            .file_name()
+            .ok_or_else(|| "invalid source path".to_string())?;
+        let mut dest = std::path::PathBuf::from(&dest_dir).join(file_name);
+
+        // Auto-rename on conflict using macOS Finder convention ("name copy.ext", "name copy 2.ext")
+        // (名前競合時はFinder形式でリネームする)
+        if dest.exists() {
+            let stem = src_path
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or("");
+            let ext = src_path
+                .extension()
+                .and_then(|s| s.to_str())
+                .unwrap_or("");
+            let mut n = 1u32;
+            loop {
+                let suffix = if n > 1 {
+                    format!(" {n}")
+                } else {
+                    String::new()
+                };
+                let candidate = if ext.is_empty() {
+                    format!("{stem} copy{suffix}")
+                } else {
+                    format!("{stem} copy{suffix}.{ext}")
+                };
+                dest = std::path::PathBuf::from(&dest_dir).join(candidate);
+                if !dest.exists() {
+                    break;
+                }
+                n += 1;
+            }
+        }
+
+        if src_path.is_dir() {
+            copy_dir_recursive(src_path, &dest)?;
+        } else {
+            std::fs::copy(src_path, &dest).map_err(|e| e.to_string())?;
+        }
+
+        dest.to_str()
+            .map(|s| s.to_string())
+            .ok_or_else(|| "path encoding error".to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+// Recursive directory copy needed because std::fs::copy only handles regular files
+// (std::fs::copyはディレクトリを扱えないため再帰コピーを自前で実装する)
+fn copy_dir_recursive(src: &std::path::Path, dest: &std::path::Path) -> Result<(), String> {
+    std::fs::create_dir_all(dest).map_err(|e| e.to_string())?;
+    for entry in std::fs::read_dir(src).map_err(|e| e.to_string())? {
+        let entry = entry.map_err(|e| e.to_string())?;
+        let ty = entry.file_type().map_err(|e| e.to_string())?;
+        let dest_child = dest.join(entry.file_name());
+        if ty.is_dir() {
+            copy_dir_recursive(&entry.path(), &dest_child)?;
+        } else {
+            std::fs::copy(entry.path(), &dest_child).map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(())
 }

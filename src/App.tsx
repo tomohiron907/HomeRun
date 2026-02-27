@@ -3,14 +3,23 @@ import { listen } from "@tauri-apps/api/event";
 import { invoke } from "@tauri-apps/api/core";
 import ColumnView from "./components/ColumnView";
 import Preview from "./components/Preview";
+import ConfirmDialog from "./components/ConfirmDialog";
 import { useFileState } from "./hooks/useFileState";
 import { useKeybindings } from "./hooks/useKeybindings";
 import { useFileIcons } from "./hooks/useFileIcons";
+import { useFileOperations } from "./hooks/useFileOperations";
+
+interface OperationKeybindings {
+  delete: string;
+  copy: string;
+  paste: string;
+}
 
 function App() {
   const columnViewRef = useRef<HTMLDivElement>(null);
 
   const {
+    currentPath,
     entries,
     selectedIndex,
     setSelectedIndex,
@@ -23,6 +32,22 @@ function App() {
   } = useFileState();
 
   const [jumpTargets, setJumpTargets] = useState<Record<string, string>>({});
+  const [operationBindings, setOperationBindings] =
+    useState<OperationKeybindings>({ delete: "dd", copy: "yy", paste: "p" });
+
+  const {
+    clipboard,
+    pendingDelete,
+    copySelected,
+    confirmDelete,
+    cancelDelete,
+    executeDelete,
+    pasteToDir,
+  } = useFileOperations();
+
+  // Reload directory listing without changing path — used after delete/paste
+  // (パスを変えずにディレクトリ一覧を再取得する — 削除・貼り付け後に使う)
+  const reload = () => navigate(currentPath);
 
   const loadJumpTargets = () => {
     invoke<Record<string, string>>("get_jump_targets")
@@ -30,11 +55,18 @@ function App() {
       .catch(console.error);
   };
 
-  // Load jump targets on mount and reload whenever the window is shown so that
-  // config.toml edits take effect without restarting the app
-  // (ウィンドウ表示のたびにリロードし、アプリ再起動なしでconfig変更を反映する)
+  const loadOperationBindings = () => {
+    invoke<OperationKeybindings>("get_operation_keybindings")
+      .then(setOperationBindings)
+      .catch(console.error);
+  };
+
+  // Load targets and bindings on mount; reload on window-shown so config edits
+  // take effect without restarting the app
+  // (ウィンドウ表示のたびにリロードしてアプリ再起動なしでconfig変更を反映する)
   useEffect(() => {
     loadJumpTargets();
+    loadOperationBindings();
   }, []);
 
   useKeybindings({
@@ -54,6 +86,18 @@ function App() {
     },
     jumpTargets,
     jumpToDirectory: navigate,
+    operationBindings,
+    copySelected: () => {
+      const entry = entries[selectedIndex];
+      if (entry) copySelected(entry.path);
+    },
+    deleteSelected: () => {
+      const entry = entries[selectedIndex];
+      if (entry) confirmDelete(entry);
+    },
+    pasteToDir: () => {
+      if (clipboard) pasteToDir(currentPath, reload);
+    },
   });
 
   // Focus the column view whenever the popup window is shown via the global shortcut,
@@ -62,9 +106,10 @@ function App() {
     let unlisten: (() => void) | undefined;
     listen("window-shown", () => {
       columnViewRef.current?.focus();
-      // Reload jump targets so edits made while the window was hidden take effect immediately
+      // Reload config entries so edits made while the window was hidden take effect immediately
       // (ウィンドウが非表示の間に編集した設定をウィンドウ表示時に即反映する)
       loadJumpTargets();
+      loadOperationBindings();
     }).then((fn) => {
       unlisten = fn;
     });
@@ -106,6 +151,20 @@ function App() {
         />
         <Preview entry={selectedEntry} className="flex-[3]" icons={icons} />
       </div>
+      {pendingDelete && (
+        <ConfirmDialog
+          entry={pendingDelete}
+          onConfirm={() =>
+            executeDelete(pendingDelete.path, () => {
+              reload();
+              // Clamp index so the cursor doesn't go out of bounds after deletion
+              // (削除後にインデックスが範囲外にならないようクランプする)
+              setSelectedIndex(Math.max(0, selectedIndex - 1));
+            })
+          }
+          onCancel={cancelDelete}
+        />
+      )}
     </div>
   );
 }

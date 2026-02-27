@@ -27,9 +27,10 @@ dirs_first = true
 # d = "/Users/you/Downloads"
 # D = "/Users/you/Desktop"
 
-# ── Reserved for future use ──────────────────────────────────────
-# [keybindings]
-# navigate_parent = "h"
-# navigate_down   = "j"
-# navigate_up     = "k"
-# navigate_enter  = "l"
+[keybindings]
+# dd: 選択中のファイル/ディレクトリをゴミ箱へ移動 (確認ダイアログあり)
+delete = "dd"
+# yy: 選択中のファイル/ディレクトリをコピー (Command+C でも可)
+copy   = "yy"
+# p: コピーしたファイルを現在のディレクトリに貼り付け (Command+V でも可)
+paste  = "p"

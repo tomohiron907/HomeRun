@@ -25,6 +25,25 @@ pub enum SortOrder {
     Desc,
 }
 
+/// Fully-resolved keybindings for file operations; callers never need to deal
+/// with missing values after construction (解決済みのキーバインド設定で呼び出し元はOption処理不要)
+#[derive(Debug, Clone)]
+pub struct OperationKeybindings {
+    pub delete: String,
+    pub copy: String,
+    pub paste: String,
+}
+
+impl Default for OperationKeybindings {
+    fn default() -> Self {
+        Self {
+            delete: "dd".to_string(),
+            copy: "yy".to_string(),
+            paste: "p".to_string(),
+        }
+    }
+}
+
 /// Fully-resolved sort configuration with no Option fields; callers never need
 /// to deal with missing values after construction (解決済みの設定値で、呼び出し元はOption処理不要)
 #[derive(Debug, Clone, Copy)]
@@ -65,9 +84,15 @@ struct RawAppConfig {
     // Single-character keys mapped to absolute directory paths for the g+key jump feature
     #[serde(default)]
     jumps: HashMap<String, String>,
-    // Parsed but not used yet; kept so the file round-trips without data loss
-    #[allow(dead_code)]
-    keybindings: Option<toml::Value>,
+    #[serde(default)]
+    keybindings: RawKeybindingsConfig,
+}
+
+#[derive(Debug, Deserialize, Default)]
+struct RawKeybindingsConfig {
+    delete: Option<String>,
+    copy: Option<String>,
+    paste: Option<String>,
 }
 
 // ── AppConfig (public) ────────────────────────────────────────────────────────
@@ -78,6 +103,7 @@ pub struct AppConfig {
     directories: HashMap<String, SortConfig>,
     // Single-character key → absolute directory path, for the g+key jump shortcuts
     pub jump_targets: HashMap<String, String>,
+    pub operation_keybindings: OperationKeybindings,
 }
 
 impl AppConfig {
@@ -126,6 +152,7 @@ pub fn load_or_init() -> AppConfig {
                 defaults: SortConfig::default(),
                 directories: HashMap::new(),
                 jump_targets: HashMap::new(),
+                operation_keybindings: OperationKeybindings::default(),
             }
         }
     }
@@ -143,10 +170,18 @@ fn build_app_config(raw: RawAppConfig) -> AppConfig {
         .map(|(k, partial)| (k.trim().to_string(), resolve_sort_config(&partial, defaults)))
         .collect();
 
+    let defaults_kb = OperationKeybindings::default();
+    let operation_keybindings = OperationKeybindings {
+        delete: raw.keybindings.delete.unwrap_or(defaults_kb.delete),
+        copy: raw.keybindings.copy.unwrap_or(defaults_kb.copy),
+        paste: raw.keybindings.paste.unwrap_or(defaults_kb.paste),
+    };
+
     AppConfig {
         defaults,
         directories,
         jump_targets: raw.jumps,
+        operation_keybindings,
     }
 }
 

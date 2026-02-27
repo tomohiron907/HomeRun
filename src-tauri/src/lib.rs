@@ -135,6 +135,9 @@ pub fn run() {
             commands::record_access,
             commands::get_jump_targets,
             commands::get_file_thumbnail,
+            commands::get_operation_keybindings,
+            commands::move_to_trash,
+            commands::copy_file,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -10,6 +10,10 @@ interface KeybindingOptions {
   openSelected: () => void;
   jumpTargets: Record<string, string>;
   jumpToDirectory: (path: string) => void;
+  operationBindings: { delete: string; copy: string; paste: string };
+  copySelected: () => void;
+  deleteSelected: () => void;
+  pasteToDir: () => void;
 }
 
 export function useKeybindings({
@@ -21,11 +25,20 @@ export function useKeybindings({
   openSelected,
   jumpTargets,
   jumpToDirectory,
+  operationBindings,
+  copySelected,
+  deleteSelected,
+  pasteToDir,
 }: KeybindingOptions) {
   // Track g-prefix state with a ref to avoid re-renders and stale closure issues
   // (useRefで管理することで再レンダリングなしかつ古いクロージャ問題を回避する)
   const gPendingRef = useRef(false);
   const gTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Track the first key of a two-key operation sequence (dd / yy etc.)
+  // (ddやyyなど2キーシーケンスの1文字目を追跡する)
+  const opPendingKeyRef = useRef<string | null>(null);
+  const opTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
@@ -40,6 +53,72 @@ export function useKeybindings({
         }
         const path = jumpTargets[e.key];
         if (path) jumpToDirectory(path);
+        return;
+      }
+
+      // Command+C / Command+V — system shortcuts for copy/paste
+      if (e.metaKey && e.key === "c") {
+        e.preventDefault();
+        copySelected();
+        return;
+      }
+      if (e.metaKey && e.key === "v") {
+        e.preventDefault();
+        pasteToDir();
+        return;
+      }
+
+      // Complete a pending two-key operation sequence if the second key matches
+      // (2キーシーケンスの待機中に2文字目が来たら操作を実行する)
+      if (opPendingKeyRef.current !== null) {
+        const pending = opPendingKeyRef.current;
+        opPendingKeyRef.current = null;
+        if (opTimerRef.current !== null) {
+          clearTimeout(opTimerRef.current);
+          opTimerRef.current = null;
+        }
+
+        const isSecondKey = (binding: string) =>
+          binding.length === 2 &&
+          binding[0] === pending &&
+          binding[1] === e.key;
+
+        if (isSecondKey(operationBindings.delete)) {
+          e.preventDefault();
+          deleteSelected();
+          return;
+        }
+        if (isSecondKey(operationBindings.copy)) {
+          e.preventDefault();
+          copySelected();
+          return;
+        }
+        // Pending key did not complete any sequence; fall through to normal handling
+      }
+
+      // Single-key paste binding
+      if (
+        operationBindings.paste.length === 1 &&
+        e.key === operationBindings.paste
+      ) {
+        e.preventDefault();
+        pasteToDir();
+        return;
+      }
+
+      // Start a two-key operation sequence if the pressed key matches a first character
+      // (2キーシーケンスの1文字目に一致したら待機状態に入る)
+      const twoKeyBindings = [operationBindings.delete, operationBindings.copy];
+      const matchedFirst = twoKeyBindings.find(
+        (b) => b.length === 2 && b[0] === e.key
+      );
+      if (matchedFirst) {
+        e.preventDefault();
+        opPendingKeyRef.current = e.key;
+        opTimerRef.current = setTimeout(() => {
+          opPendingKeyRef.current = null;
+          opTimerRef.current = null;
+        }, 1000);
         return;
       }
 
@@ -94,5 +173,9 @@ export function useKeybindings({
     openSelected,
     jumpTargets,
     jumpToDirectory,
+    operationBindings,
+    copySelected,
+    deleteSelected,
+    pasteToDir,
   ]);
 }
