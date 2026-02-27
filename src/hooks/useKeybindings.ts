@@ -14,6 +14,8 @@ interface KeybindingOptions {
   copySelected: () => void;
   deleteSelected: () => void;
   pasteToDir: () => void;
+  clipboardCount: number;
+  clearClipboard: () => void;
 }
 
 export function useKeybindings({
@@ -29,6 +31,8 @@ export function useKeybindings({
   copySelected,
   deleteSelected,
   pasteToDir,
+  clipboardCount,
+  clearClipboard,
 }: KeybindingOptions) {
   // Track g-prefix state with a ref to avoid re-renders and stale closure issues
   // (useRefで管理することで再レンダリングなしかつ古いクロージャ問題を回避する)
@@ -154,10 +158,14 @@ export function useKeybindings({
           openSelected();
           break;
         case "Escape":
-          // Escape dismisses the launcher window entirely
-          // (EscapeでランチャーウィンドウをはEscapeで非表示にする)
+          // Clear staging first when files are staged; hide window only when already empty
+          // (ステージングにファイルがある場合はまずクリア、空の場合のみウィンドウを閉じる)
           e.preventDefault();
-          invoke("hide_window");
+          if (clipboardCount > 0) {
+            clearClipboard();
+          } else {
+            invoke("hide_window");
+          }
           break;
       }
     }
@@ -177,5 +185,7 @@ export function useKeybindings({
     copySelected,
     deleteSelected,
     pasteToDir,
+    clipboardCount,
+    clearClipboard,
   ]);
 }

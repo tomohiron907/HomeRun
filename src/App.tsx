@@ -4,6 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 import ColumnView from "./components/ColumnView";
 import Preview from "./components/Preview";
 import ConfirmDialog from "./components/ConfirmDialog";
+import StagingArea from "./components/StagingArea";
 import { useFileState } from "./hooks/useFileState";
 import { useKeybindings } from "./hooks/useKeybindings";
 import { useFileIcons } from "./hooks/useFileIcons";
@@ -39,6 +40,8 @@ function App() {
     clipboard,
     pendingDelete,
     copySelected,
+    clearClipboard,
+    removeFromClipboard,
     confirmDelete,
     cancelDelete,
     executeDelete,
@@ -89,15 +92,17 @@ function App() {
     operationBindings,
     copySelected: () => {
       const entry = entries[selectedIndex];
-      if (entry) copySelected(entry.path);
+      if (entry) copySelected(entry);
     },
     deleteSelected: () => {
       const entry = entries[selectedIndex];
       if (entry) confirmDelete(entry);
     },
     pasteToDir: () => {
-      if (clipboard) pasteToDir(currentPath, reload);
+      if (clipboard.length > 0) pasteToDir(currentPath, reload);
     },
+    clipboardCount: clipboard.length,
+    clearClipboard,
   });
 
   // Focus the column view whenever the popup window is shown via the global shortcut,
@@ -165,6 +170,12 @@ function App() {
           onCancel={cancelDelete}
         />
       )}
+      <StagingArea
+        clipboard={clipboard}
+        onClear={clearClipboard}
+        onRemove={removeFromClipboard}
+        icons={icons}
+      />
     </div>
   );
 }

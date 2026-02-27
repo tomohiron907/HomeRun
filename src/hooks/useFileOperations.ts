@@ -3,13 +3,23 @@ import { invoke } from "@tauri-apps/api/core";
 import type { FileEntry } from "../types";
 
 export function useFileOperations() {
-  // Path of the file/directory most recently yanked with yy or Command+C
-  const [clipboard, setClipboard] = useState<string | null>(null);
+  // Staging area holding entries yanked with yy or Command+C, accumulates until pasted or cleared
+  const [clipboard, setClipboard] = useState<FileEntry[]>([]);
   // Entry awaiting user confirmation before being sent to the trash
   const [pendingDelete, setPendingDelete] = useState<FileEntry | null>(null);
 
-  const copySelected = (path: string) => {
-    setClipboard(path);
+  // Add an entry to the staging area, ignoring duplicates by path
+  const copySelected = (entry: FileEntry) => {
+    setClipboard((prev) => {
+      if (prev.some((e) => e.path === entry.path)) return prev; // deduplicate
+      return [...prev, entry];
+    });
+  };
+
+  const clearClipboard = () => setClipboard([]);
+
+  const removeFromClipboard = (path: string) => {
+    setClipboard((prev) => prev.filter((e) => e.path !== path));
   };
 
   // Show the confirm dialog by setting pendingDelete — actual trash move happens in executeDelete
@@ -34,16 +44,22 @@ export function useFileOperations() {
     }
   };
 
+  // Copy files sequentially to avoid name-conflict races in the Rust rename logic
+  // (並列ではなく逐次にする理由: Rustのコンフリクト連番付けが並列実行で同じパスを二重確認するリスクがある)
   const pasteToDir = async (
     destDir: string,
     onSuccess: () => void
   ): Promise<void> => {
-    if (!clipboard) return;
+    if (clipboard.length === 0) return;
     try {
-      await invoke("copy_file", { src: clipboard, destDir });
+      for (const entry of clipboard) {
+        await invoke("copy_file", { src: entry.path, destDir });
+      }
+      setClipboard([]); // clear after successful paste
       onSuccess();
     } catch (err) {
       console.error("Failed to paste file:", err);
+      // Keep clipboard on error so the user can retry
     }
   };
 
@@ -51,6 +67,8 @@ export function useFileOperations() {
     clipboard,
     pendingDelete,
     copySelected,
+    clearClipboard,
+    removeFromClipboard,
     confirmDelete,
     cancelDelete,
     executeDelete,
