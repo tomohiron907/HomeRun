@@ -1,5 +1,6 @@
 import type { FileEntry } from "../types";
 import { cacheKeyFor } from "../hooks/useFileIcons";
+import { useFilePreview } from "../hooks/useFilePreview";
 
 const FALLBACK_DIR = "📁";
 const FALLBACK_FILE = "📄";
@@ -28,6 +29,10 @@ function formatSize(bytes: number): string {
 }
 
 export default function Preview({ entry, className, icons }: Props) {
+  // Always call the hook; returns null immediately for non-previewable entries
+  // (プレビュー非対象のエントリでも常にhookを呼ぶ — Hooksのルール遵守)
+  const previewUrl = useFilePreview(entry);
+
   if (!entry) {
     return (
       <div className={`${className ?? "w-64"} flex items-center justify-center text-zinc-600 text-sm border-l border-zinc-700/50`}>
@@ -40,6 +45,11 @@ export default function Preview({ entry, className, icons }: Props) {
     <div className={`${className ?? "w-64"} p-4 text-sm border-l border-zinc-700/50 overflow-y-auto`}>
       <div className="mb-3">
         {(() => {
+          if (previewUrl) {
+            // Show actual file thumbnail instead of the generic type icon
+            // (ファイルタイプの汎用アイコンではなく実際のサムネイルを表示する)
+            return <img src={previewUrl} alt="" aria-hidden className="w-full max-h-64 object-contain rounded" />;
+          }
           const url = icons?.get(cacheKeyFor(entry));
           return url ? (
             <img src={url} alt="" aria-hidden className="w-50 h-50 object-contain" />

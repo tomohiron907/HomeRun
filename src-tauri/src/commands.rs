@@ -91,3 +91,13 @@ pub async fn get_drag_icon_path(path: String) -> Result<String, String> {
         .await
         .map_err(|e| e.to_string())?
 }
+
+/// Render a thumbnail for image/PDF files via NSImage and return a data URL.
+/// Offloaded to a blocking thread because NSImage I/O is synchronous
+/// (NSImageのI/Oは同期なのでasync executorをブロックしないようblocking threadに移す)
+#[tauri::command]
+pub async fn get_file_thumbnail(path: String) -> Result<String, String> {
+    tokio::task::spawn_blocking(move || crate::macos_preview::thumbnail_for_path(&path, 300.0))
+        .await
+        .map_err(|e| e.to_string())?
+}

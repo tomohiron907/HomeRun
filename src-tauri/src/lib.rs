@@ -3,6 +3,7 @@ mod config;
 mod frecency;
 mod fs_ops;
 mod macos_icon;
+mod macos_preview;
 
 use tauri::{
     menu::{Menu, MenuItem},
@@ -133,6 +134,7 @@ pub fn run() {
             commands::get_drag_icon_path,
             commands::record_access,
             commands::get_jump_targets,
+            commands::get_file_thumbnail,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
