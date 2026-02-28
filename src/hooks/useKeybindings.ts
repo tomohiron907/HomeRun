@@ -11,7 +11,7 @@ interface KeybindingOptions {
   openSelected: () => void;
   jumpTargets: Record<string, string>;
   jumpToDirectory: (path: string) => void;
-  operationBindings: { delete: string; copy: string; paste: string; context_menu: string };
+  operationBindings: { delete: string; copy: string; paste: string; context_menu: string; new_folder: string; new_file: string };
   copySelected: () => void;
   cutSelected: () => void;
   deleteSelected: () => void;
@@ -27,6 +27,9 @@ interface KeybindingOptions {
   isRenameOpen: boolean;
   onOpenContextMenu: () => void;
   isContextMenuOpen: boolean;
+  onCreateFolder: () => void;
+  onCreateFile: () => void;
+  isNewItemOpen: boolean;
 }
 
 // Parse a keybinding string like "cmd+j" or "ctrl+shift+k" into its modifiers and key.
@@ -71,6 +74,9 @@ export function useKeybindings({
   isRenameOpen,
   onOpenContextMenu,
   isContextMenuOpen,
+  onCreateFolder,
+  onCreateFile,
+  isNewItemOpen,
 }: KeybindingOptions) {
   // Track g-prefix state with a ref to avoid re-renders and stale closure issues
   // (useRefで管理することで再レンダリングなしかつ古いクロージャ問題を回避する)
@@ -95,6 +101,10 @@ export function useKeybindings({
       // All navigation is disabled while an inline rename input is active
       // (インラインリネーム入力中はすべてのナビゲーションを無効にする)
       if (isRenameOpen) return;
+
+      // All navigation is disabled while a new-item inline input is active
+      // (新規アイテムのインライン入力中はすべてのナビゲーションを無効にする)
+      if (isNewItemOpen) return;
 
       // All navigation is disabled while the context menu is open (its own handler takes over)
       // (コンテキストメニューが開いている間は自身のハンドラに委ねてここでは何もしない)
@@ -121,6 +131,19 @@ export function useKeybindings({
       if (e.metaKey && e.key === "r") {
         e.preventDefault();
         onStartRename();
+        return;
+      }
+
+      // Config-driven shortcuts to create a new folder / file inline
+      // (設定可能なショートカットでインライン入力による新規フォルダ・ファイル作成を開始する)
+      if (matchesKeybinding(e, operationBindings.new_folder)) {
+        e.preventDefault();
+        onCreateFolder();
+        return;
+      }
+      if (matchesKeybinding(e, operationBindings.new_file)) {
+        e.preventDefault();
+        onCreateFile();
         return;
       }
 
@@ -305,5 +328,8 @@ export function useKeybindings({
     isRenameOpen,
     onOpenContextMenu,
     isContextMenuOpen,
+    onCreateFolder,
+    onCreateFile,
+    isNewItemOpen,
   ]);
 }

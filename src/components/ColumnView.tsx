@@ -1,4 +1,4 @@
-import { forwardRef, useCallback, useEffect, useRef, useState } from "react";
+import { forwardRef, useCallback, useEffect, useRef, useState, Fragment } from "react";
 import type { FileEntry } from "../types";
 import type { StagingAction } from "../hooks/useFileOperations";
 import { cacheKeyFor } from "../hooks/useFileIcons";
@@ -28,6 +28,10 @@ interface Props {
   onRenameConfirm?: (newName: string) => Promise<void>;
   onRenameCancel?: () => void;
   onItemContextMenu?: (entry: FileEntry, x: number, y: number) => void;
+  newItemInsertAfterIndex?: number | null;  // Insert phantom row after this index (selectedIndex)
+  newItemType?: "folder" | "file" | null;
+  onNewItemConfirm?: (name: string) => Promise<void>;
+  onNewItemCancel?: () => void;
 }
 
 function formatSize(bytes: number): string {
@@ -53,6 +57,10 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
   onRenameConfirm,
   onRenameCancel,
   onItemContextMenu,
+  newItemInsertAfterIndex,
+  newItemType,
+  onNewItemConfirm,
+  onNewItemCancel,
 }, ref) {
   const selectedRef = useRef<HTMLDivElement>(null);
   const prevEntriesRef = useRef(entries);
@@ -187,7 +195,10 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
     // (tabIndexでDOMフォーカスを受け取れるようにし、outline-noneでデフォルトのフォーカスリングを非表示にする)
     <div ref={ref} tabIndex={-1} className={`${flexClass ?? "flex-1"} overflow-y-auto border-r border-zinc-700/50 outline-none`}>
       {entries.map((entry, index) => {
-        const isSelected = index === selectedIndex;
+        // Suppress the highlight on the real entry when a phantom row is active below it —
+        // the phantom row itself takes the cursor role visually
+        // (ファントム行が直下に表示中は実エントリのハイライトを消し、ファントム行がカーソルを担う)
+        const isSelected = index === selectedIndex && !newItemType;
         // Inactive columns use zinc highlight so the active column's blue stands out clearly
         const selectedBg = isActive !== false
           ? "bg-blue-600/80 text-white"
@@ -206,53 +217,71 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
         const isCutHidden = cutPaths?.has(entry.path) && collapsedPaths.has(entry.path);
 
         return (
-          <div
-            key={entry.path}
-            ref={isSelected ? selectedRef : null}
-            onMouseDown={(e) => handleMouseDown(e, entry, index)}
-            className={`flex items-center px-3 gap-2 text-sm cursor-pointer ${draggingIndex === index ? "opacity-40" : ""} ${isSelected
-              ? selectedBg
-              : "text-zinc-300 hover:bg-zinc-800/40"
-              } ${animClass} ${isCutHidden ? "" : "py-1"}`}
-            style={isCutHidden ? { height: 0, opacity: 0, padding: 0, overflow: "hidden", transition: "height 0.3s, opacity 0.3s, padding 0.3s" } : undefined}
-            onClick={() => onSelect(index)}
-            onDoubleClick={() => onNavigate(entry)}
-            onContextMenu={(e) => {
-              e.preventDefault();
-              // Select the right-clicked item so context actions target the correct entry
-              // (右クリックしたアイテムを選択状態にしてコンテキスト操作が正しいエントリを対象にする)
-              onSelect(index);
-              onItemContextMenu?.(entry, e.clientX, e.clientY);
-            }}
-          >
-            {(() => {
-              const url = icons?.get(cacheKeyFor(entry));
-              return url ? (
-                <img src={url} alt="" aria-hidden className="w-4 h-4 shrink-0 object-contain" />
+          <Fragment key={entry.path}>
+            <div
+              ref={isSelected ? selectedRef : null}
+              onMouseDown={(e) => handleMouseDown(e, entry, index)}
+              className={`flex items-center px-3 gap-2 text-sm cursor-pointer ${draggingIndex === index ? "opacity-40" : ""} ${isSelected
+                ? selectedBg
+                : "text-zinc-300 hover:bg-zinc-800/40"
+                } ${animClass} ${isCutHidden ? "" : "py-1"}`}
+              style={isCutHidden ? { height: 0, opacity: 0, padding: 0, overflow: "hidden", transition: "height 0.3s, opacity 0.3s, padding 0.3s" } : undefined}
+              onClick={() => onSelect(index)}
+              onDoubleClick={() => onNavigate(entry)}
+              onContextMenu={(e) => {
+                e.preventDefault();
+                // Select the right-clicked item so context actions target the correct entry
+                // (右クリックしたアイテムを選択状態にしてコンテキスト操作が正しいエントリを対象にする)
+                onSelect(index);
+                onItemContextMenu?.(entry, e.clientX, e.clientY);
+              }}
+            >
+              {(() => {
+                const url = icons?.get(cacheKeyFor(entry));
+                return url ? (
+                  <img src={url} alt="" aria-hidden className="w-4 h-4 shrink-0 object-contain" />
+                ) : (
+                  <span className="text-base leading-none shrink-0">
+                    {entry.is_dir ? FALLBACK_DIR : FALLBACK_FILE}
+                  </span>
+                );
+              })()}
+              {renamingPath === entry.path ? (
+                <RenameInput
+                  initialName={entry.name}
+                  isDir={entry.is_dir}
+                  onConfirm={(n) => onRenameConfirm?.(n) ?? Promise.resolve()}
+                  onCancel={() => onRenameCancel?.()}
+                />
               ) : (
-                <span className="text-base leading-none shrink-0">
-                  {entry.is_dir ? FALLBACK_DIR : FALLBACK_FILE}
+                <span className="flex-1 truncate">{entry.name}</span>
+              )}
+              {entry.is_dir ? (
+                <span className={isSelected ? (isActive !== false ? "text-blue-200" : "text-zinc-400") : "text-zinc-600"}>›</span>
+              ) : (
+                <span className={`text-xs shrink-0 ${isSelected ? (isActive !== false ? "text-blue-200" : "text-zinc-400") : "text-zinc-500"}`}>
+                  {formatSize(entry.size)}
                 </span>
-              );
-            })()}
-            {renamingPath === entry.path ? (
-              <RenameInput
-                initialName={entry.name}
-                isDir={entry.is_dir}
-                onConfirm={(n) => onRenameConfirm?.(n) ?? Promise.resolve()}
-                onCancel={() => onRenameCancel?.()}
-              />
-            ) : (
-              <span className="flex-1 truncate">{entry.name}</span>
+              )}
+            </div>
+
+            {/* Phantom row for new folder/file — inserted directly below the cursor row.
+                Styled as selected (blue) because the cursor conceptually lives here during input.
+                (入力中はカーソルがここにあるので選択行と同じ青いスタイルを適用する) */}
+            {newItemType && newItemInsertAfterIndex === index && (
+              <div className={`flex items-center px-3 gap-2 py-1 text-sm ${isActive !== false ? "bg-blue-600/80 text-white" : "bg-zinc-700/60 text-zinc-300"}`}>
+                <span className="text-base leading-none shrink-0">
+                  {newItemType === "folder" ? FALLBACK_DIR : FALLBACK_FILE}
+                </span>
+                <RenameInput
+                  initialName={newItemType === "folder" ? "untitled folder" : "untitled file"}
+                  isDir={newItemType === "folder"}
+                  onConfirm={onNewItemConfirm ?? (() => Promise.resolve())}
+                  onCancel={onNewItemCancel ?? (() => {})}
+                />
+              </div>
             )}
-            {entry.is_dir ? (
-              <span className={isSelected ? (isActive !== false ? "text-blue-200" : "text-zinc-400") : "text-zinc-600"}>›</span>
-            ) : (
-              <span className={`text-xs shrink-0 ${isSelected ? (isActive !== false ? "text-blue-200" : "text-zinc-400") : "text-zinc-500"}`}>
-                {formatSize(entry.size)}
-              </span>
-            )}
-          </div>
+          </Fragment>
         );
       })}
     </div>

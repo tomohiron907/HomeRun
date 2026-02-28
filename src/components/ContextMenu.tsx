@@ -9,6 +9,8 @@ interface ContextMenuProps {
   onRename: () => void;
   onCopy: () => void;
   onPaste: () => void;
+  onNewFolder: () => void;
+  onNewFile: () => void;
   onTrash: () => void;
 }
 
@@ -29,6 +31,8 @@ export default function ContextMenu({
   onRename,
   onCopy,
   onPaste,
+  onNewFolder,
+  onNewFile,
   onTrash,
 }: ContextMenuProps) {
   const cardRef = useRef<HTMLDivElement>(null);
@@ -50,6 +54,8 @@ export default function ContextMenu({
     { label: "Rename", hint: "⌘R", action: onRename },
     { label: "Copy", hint: "⌘C", action: onCopy },
     ...(hasPaste ? [{ label: "Paste", hint: "⌘V", action: onPaste }] : []),
+    { label: "New Folder", hint: "⌘⇧N", action: onNewFolder },
+    { label: "New File", hint: "⌘N", action: onNewFile },
     // Move to Trash is styled separately (red) via the danger flag
     { label: "Move to Trash", hint: "dd", action: onTrash, danger: true },
   ];
@@ -99,7 +105,7 @@ export default function ContextMenu({
     return () => document.removeEventListener("keydown", handleKeyDown, { capture: true });
   // items array changes when hasPaste changes, so include hasPaste in deps
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, selectedIndex, onClose, hasPaste, onOpen, onRename, onCopy, onPaste, onTrash]);
+  }, [isOpen, selectedIndex, onClose, hasPaste, onOpen, onRename, onCopy, onPaste, onNewFolder, onNewFile, onTrash]);
 
   if (!isOpen || !position) return null;
 

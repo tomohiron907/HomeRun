@@ -47,6 +47,10 @@ copy   = "yy"
 paste  = "p"
 # cmd+j: コンテキストメニューを開く (Cmd+J でメニュー表示)
 context_menu = "cmd+j"
+# cmd+shift+n: 新規フォルダを作成 (カーソル直下にインライン入力)
+new_folder = "cmd+shift+n"
+# cmd+n: 新規ファイルを作成 (カーソル直下にインライン入力)
+new_file = "cmd+n"
 
 # ── Fuzzy Finder (/ または Cmd+F) ──────────────────────────────────────────
 # ファジーファインダーで優先検索するディレクトリを設定します。

@@ -25,6 +25,8 @@ interface OperationKeybindings {
   copy: string;
   paste: string;
   context_menu: string;
+  new_folder: string;
+  new_file: string;
 }
 
 function App() {
@@ -49,6 +51,15 @@ function App() {
   const contextMenu = useContextMenu();
 
   const [pendingRename, setPendingRename] = useState<typeof entries[0] | null>(null);
+  const [pendingNew, setPendingNew] = useState<"folder" | "file" | null>(null);
+
+  const handleNewItemConfirm = useCallback(async (name: string) => {
+    if (!currentPath || !pendingNew) return;
+    const cmd = pendingNew === "folder" ? "create_directory" : "create_file";
+    const newPath = await invoke<string>(cmd, { parentDir: currentPath, name });
+    setPendingNew(null);
+    jumpToFile(newPath);
+  }, [currentPath, pendingNew, jumpToFile]);
 
   const handleFavoritesSelect = useCallback(
     (item: FavoriteItem) => {
@@ -72,7 +83,7 @@ function App() {
 
   const [jumpTargets, setJumpTargets] = useState<Record<string, string>>({});
   const [operationBindings, setOperationBindings] =
-    useState<OperationKeybindings>({ delete: "dd", copy: "yy", paste: "p", context_menu: "cmd+j" });
+    useState<OperationKeybindings>({ delete: "dd", copy: "yy", paste: "p", context_menu: "cmd+j", new_folder: "cmd+shift+n", new_file: "cmd+n" });
 
   const {
     clipboard,
@@ -293,6 +304,9 @@ function App() {
     isRenameOpen: pendingRename !== null,
     onOpenContextMenu: openContextMenuAtRow,
     isContextMenuOpen: contextMenu.isOpen,
+    onCreateFolder: () => setPendingNew("folder"),
+    onCreateFile: () => setPendingNew("file"),
+    isNewItemOpen: pendingNew !== null,
   });
 
   // Focus the column view whenever the popup window is shown via the global shortcut,
@@ -354,6 +368,10 @@ function App() {
           }}
           onRenameCancel={() => setPendingRename(null)}
           onItemContextMenu={(_entry, x, y) => openContextMenuAtCursor(x, y)}
+          newItemType={pendingNew}
+          newItemInsertAfterIndex={pendingNew !== null ? selectedIndex : null}
+          onNewItemConfirm={handleNewItemConfirm}
+          onNewItemCancel={() => setPendingNew(null)}
         />
         <Preview entry={selectedEntry} className="flex-[3]" icons={icons} />
       </div>
@@ -418,6 +436,8 @@ function App() {
         }}
         onCopy={() => { handleCopySelected(); contextMenu.close(); }}
         onPaste={() => { handlePasteToDir(); contextMenu.close(); }}
+        onNewFolder={() => { setPendingNew("folder"); contextMenu.close(); }}
+        onNewFile={() => { setPendingNew("file"); contextMenu.close(); }}
         onTrash={() => {
           const entry = entries[selectedIndex];
           if (entry) confirmDelete(entry);

@@ -149,6 +149,8 @@ pub fn run() {
             commands::get_favorites,
             commands::eject_volume,
             commands::rename_file,
+            commands::create_directory,
+            commands::create_file,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

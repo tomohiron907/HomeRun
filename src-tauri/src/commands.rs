@@ -12,6 +12,8 @@ pub struct OperationKeybindingsDto {
     pub copy: String,
     pub paste: String,
     pub context_menu: String,
+    pub new_folder: String,
+    pub new_file: String,
 }
 
 #[tauri::command]
@@ -124,6 +126,8 @@ pub fn get_operation_keybindings() -> OperationKeybindingsDto {
         copy: kb.copy,
         paste: kb.paste,
         context_menu: kb.context_menu,
+        new_folder: kb.new_folder,
+        new_file: kb.new_file,
     }
 }
 
@@ -567,6 +571,48 @@ pub async fn rename_file(path: String, new_name: String) -> Result<(), String> {
             return Err(format!("\"{}\" already exists", new_name));
         }
         std::fs::rename(src, dest).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+// Validate name then create a directory; reuses the same traversal guards as rename_file
+// (rename_fileと同じパストラバーサル防止バリデーションを流用する)
+#[tauri::command]
+pub async fn create_directory(parent_dir: String, name: String) -> Result<String, String> {
+    if name.contains('/') || name.contains('\0') || name.is_empty() {
+        return Err("invalid name".to_string());
+    }
+    tokio::task::spawn_blocking(move || {
+        let dest = std::path::PathBuf::from(&parent_dir).join(&name);
+        if dest.exists() {
+            return Err(format!("\"{}\" already exists", name));
+        }
+        std::fs::create_dir(&dest).map_err(|e| e.to_string())?;
+        dest.to_str()
+            .map(|s| s.to_string())
+            .ok_or_else(|| "path encoding error".to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+// Validate name then create an empty file; same traversal guards as rename_file
+// (rename_fileと同じパストラバーサル防止バリデーションを流用する)
+#[tauri::command]
+pub async fn create_file(parent_dir: String, name: String) -> Result<String, String> {
+    if name.contains('/') || name.contains('\0') || name.is_empty() {
+        return Err("invalid name".to_string());
+    }
+    tokio::task::spawn_blocking(move || {
+        let dest = std::path::PathBuf::from(&parent_dir).join(&name);
+        if dest.exists() {
+            return Err(format!("\"{}\" already exists", name));
+        }
+        std::fs::File::create(&dest).map_err(|e| e.to_string())?;
+        dest.to_str()
+            .map(|s| s.to_string())
+            .ok_or_else(|| "path encoding error".to_string())
     })
     .await
     .map_err(|e| e.to_string())?

@@ -33,6 +33,8 @@ pub struct OperationKeybindings {
     pub copy: String,
     pub paste: String,
     pub context_menu: String,
+    pub new_folder: String,
+    pub new_file: String,
 }
 
 impl Default for OperationKeybindings {
@@ -42,6 +44,8 @@ impl Default for OperationKeybindings {
             copy: "yy".to_string(),
             paste: "p".to_string(),
             context_menu: "cmd+j".to_string(),
+            new_folder: "cmd+shift+n".to_string(),
+            new_file: "cmd+n".to_string(),
         }
     }
 }
@@ -128,6 +132,8 @@ struct RawKeybindingsConfig {
     copy: Option<String>,
     paste: Option<String>,
     context_menu: Option<String>,
+    new_folder: Option<String>,
+    new_file: Option<String>,
 }
 
 // ── AppConfig (public) ────────────────────────────────────────────────────────
@@ -226,6 +232,8 @@ fn build_app_config(raw: RawAppConfig) -> AppConfig {
         copy: raw.keybindings.copy.unwrap_or(defaults_kb.copy),
         paste: raw.keybindings.paste.unwrap_or(defaults_kb.paste),
         context_menu: raw.keybindings.context_menu.unwrap_or(defaults_kb.context_menu),
+        new_folder: raw.keybindings.new_folder.unwrap_or(defaults_kb.new_folder),
+        new_file: raw.keybindings.new_file.unwrap_or(defaults_kb.new_file),
     };
 
     let fuzzy_finder = resolve_fuzzy_finder_config(raw.fuzzy_finder);
