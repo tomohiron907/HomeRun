@@ -8,6 +8,7 @@ import StagingArea from "./components/StagingArea";
 import FlyingClone from "./components/FlyingClone";
 import FuzzyFinder from "./components/FuzzyFinder";
 import FavoritesPopup from "./components/FavoritesPopup";
+import ContextMenu from "./components/ContextMenu";
 import type { FlyingItemData } from "./components/FlyingClone";
 import { useFileState } from "./hooks/useFileState";
 import { useKeybindings } from "./hooks/useKeybindings";
@@ -17,11 +18,13 @@ import { useFuzzyFinder } from "./hooks/useFuzzyFinder";
 import type { FuzzyResult } from "./hooks/useFuzzyFinder";
 import { useFavoritesPopup } from "./hooks/useFavoritesPopup";
 import type { FavoriteItem } from "./hooks/useFavoritesPopup";
+import { useContextMenu } from "./hooks/useContextMenu";
 
 interface OperationKeybindings {
   delete: string;
   copy: string;
   paste: string;
+  context_menu: string;
 }
 
 function App() {
@@ -43,6 +46,7 @@ function App() {
 
   const fuzzyFinder = useFuzzyFinder(currentPath);
   const favoritesPopup = useFavoritesPopup();
+  const contextMenu = useContextMenu();
 
   const [pendingRename, setPendingRename] = useState<typeof entries[0] | null>(null);
 
@@ -68,7 +72,7 @@ function App() {
 
   const [jumpTargets, setJumpTargets] = useState<Record<string, string>>({});
   const [operationBindings, setOperationBindings] =
-    useState<OperationKeybindings>({ delete: "dd", copy: "yy", paste: "p" });
+    useState<OperationKeybindings>({ delete: "dd", copy: "yy", paste: "p", context_menu: "cmd+j" });
 
   const {
     clipboard,
@@ -127,6 +131,25 @@ function App() {
     return { x: 200, y: window.innerHeight / 2 };
   };
 
+  // Keyboard trigger: position the menu at the right edge of the selected row
+  // (キーボードトリガー時は選択行の右端を基準にメニューを表示する)
+  const openContextMenuAtRow = useCallback(() => {
+    const entry = entries[selectedIndex];
+    if (!entry) return;
+    const rowEl = columnViewRef.current?.children[selectedIndex] as HTMLElement | undefined;
+    if (!rowEl) return;
+    const rect = rowEl.getBoundingClientRect();
+    // Position the card with an 8px inset from the column's right edge so it stays inside
+    // (カラム右端から8px余白を取ってカラム内に収まるようにする。w-52 = 208px)
+    contextMenu.open({ x: rect.right - 208 - 8, y: rect.top });
+  }, [selectedIndex, entries, contextMenu]);
+
+  // Mouse trigger: use the cursor position directly, matching Finder's right-click behaviour
+  // (マウストリガー時はFinderと同様にカーソル位置にメニューを表示する)
+  const openContextMenuAtCursor = useCallback((x: number, y: number) => {
+    contextMenu.open({ x, y });
+  }, [contextMenu]);
+
   // Reload directory listing without changing path — used after delete/paste
   // (パスを変えずにディレクトリ一覧を再取得する — 削除・貼り付け後に使う)
   const reload = () => navigate(currentPath);
@@ -158,6 +181,46 @@ function App() {
     [clipboard]
   );
 
+  // Named callbacks shared by keybindings and the context menu so the logic lives in one place
+  // (キーバインドとコンテキストメニューの両方から呼ばれるため名前付きコールバックに抽出する)
+  const handleCopySelected = useCallback(() => {
+    const entry = entries[selectedIndex];
+    if (!entry) return;
+    // Skip flying clone if entry is already in clipboard (deduplicate)
+    // (重複エントリにはフライングクローンを生成しない)
+    if (clipboard.some((e) => e.entry.path === entry.path)) return;
+
+    const rowEl = columnViewRef.current?.children[selectedIndex] as HTMLElement | undefined;
+    const rowRect = rowEl?.getBoundingClientRect();
+    copySelected(entry);
+    if (rowRect) {
+      const target = getStagingTarget();
+      addFlyingItem(entry, rowRect, target.x, target.y);
+    }
+  }, [entries, selectedIndex, clipboard, copySelected]);
+
+  const handlePasteToDir = useCallback(() => {
+    if (clipboard.length === 0) return;
+
+    // Capture staging item positions before paste clears them
+    // (ペーストでクリアされる前にステージングアイテムの位置をキャプチャする)
+    const stagingItems = document.querySelectorAll("[data-staging-item]");
+    const colTarget = getColumnTarget();
+    stagingItems.forEach((el, i) => {
+      if (i < clipboard.length) {
+        const rect = el.getBoundingClientRect();
+        addFlyingItem(
+          clipboard[i].entry,
+          new DOMRect(rect.x, rect.y, rect.width, rect.height),
+          colTarget.x,
+          colTarget.y
+        );
+      }
+    });
+
+    pasteToDir(currentPath, reload);
+  }, [clipboard, currentPath, pasteToDir]);
+
   useKeybindings({
     selectedIndex,
     entriesCount: entries.length,
@@ -177,21 +240,7 @@ function App() {
     jumpTargets,
     jumpToDirectory: navigate,
     operationBindings,
-    copySelected: () => {
-      const entry = entries[selectedIndex];
-      if (!entry) return;
-      // Skip flying clone if entry is already in clipboard (deduplicate)
-      // (重複エントリにはフライングクローンを生成しない)
-      if (clipboard.some((e) => e.entry.path === entry.path)) return;
-
-      const rowEl = columnViewRef.current?.children[selectedIndex] as HTMLElement | undefined;
-      const rowRect = rowEl?.getBoundingClientRect();
-      copySelected(entry);
-      if (rowRect) {
-        const target = getStagingTarget();
-        addFlyingItem(entry, rowRect, target.x, target.y);
-      }
-    },
+    copySelected: handleCopySelected,
     cutSelected: () => {
       const entry = entries[selectedIndex];
       if (!entry) return;
@@ -229,27 +278,7 @@ function App() {
       const entry = entries[selectedIndex];
       if (entry) confirmDelete(entry);
     },
-    pasteToDir: () => {
-      if (clipboard.length === 0) return;
-
-      // Capture staging item positions before paste clears them
-      // (ペーストでクリアされる前にステージングアイテムの位置をキャプチャする)
-      const stagingItems = document.querySelectorAll("[data-staging-item]");
-      const colTarget = getColumnTarget();
-      stagingItems.forEach((el, i) => {
-        if (i < clipboard.length) {
-          const rect = el.getBoundingClientRect();
-          addFlyingItem(
-            clipboard[i].entry,
-            new DOMRect(rect.x, rect.y, rect.width, rect.height),
-            colTarget.x,
-            colTarget.y
-          );
-        }
-      });
-
-      pasteToDir(currentPath, reload);
-    },
+    pasteToDir: handlePasteToDir,
     clipboardCount: clipboard.length,
     clearClipboard,
     skipPaths: cutPaths,
@@ -262,6 +291,8 @@ function App() {
       if (entry) setPendingRename(entry);
     },
     isRenameOpen: pendingRename !== null,
+    onOpenContextMenu: openContextMenuAtRow,
+    isContextMenuOpen: contextMenu.isOpen,
   });
 
   // Focus the column view whenever the popup window is shown via the global shortcut,
@@ -322,6 +353,7 @@ function App() {
             reload();
           }}
           onRenameCancel={() => setPendingRename(null)}
+          onItemContextMenu={(_entry, x, y) => openContextMenuAtCursor(x, y)}
         />
         <Preview entry={selectedEntry} className="flex-[3]" icons={icons} />
       </div>
@@ -368,6 +400,29 @@ function App() {
         onMoveUp={favoritesPopup.moveUp}
         onMoveDown={() => favoritesPopup.moveDown(favoritesPopup.favorites.length)}
         onEject={favoritesPopup.eject}
+      />
+      <ContextMenu
+        isOpen={contextMenu.isOpen}
+        position={contextMenu.position}
+        onClose={contextMenu.close}
+        hasPaste={clipboard.length > 0}
+        onOpen={() => {
+          const entry = entries[selectedIndex];
+          if (entry) openSelected(entry.path);
+          contextMenu.close();
+        }}
+        onRename={() => {
+          const entry = entries[selectedIndex];
+          if (entry) setPendingRename(entry);
+          contextMenu.close();
+        }}
+        onCopy={() => { handleCopySelected(); contextMenu.close(); }}
+        onPaste={() => { handlePasteToDir(); contextMenu.close(); }}
+        onTrash={() => {
+          const entry = entries[selectedIndex];
+          if (entry) confirmDelete(entry);
+          contextMenu.close();
+        }}
       />
     </div>
   );

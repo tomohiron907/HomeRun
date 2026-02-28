@@ -11,6 +11,7 @@ pub struct OperationKeybindingsDto {
     pub delete: String,
     pub copy: String,
     pub paste: String,
+    pub context_menu: String,
 }
 
 #[tauri::command]
@@ -122,6 +123,7 @@ pub fn get_operation_keybindings() -> OperationKeybindingsDto {
         delete: kb.delete,
         copy: kb.copy,
         paste: kb.paste,
+        context_menu: kb.context_menu,
     }
 }
 

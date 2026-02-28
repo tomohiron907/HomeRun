@@ -32,6 +32,7 @@ pub struct OperationKeybindings {
     pub delete: String,
     pub copy: String,
     pub paste: String,
+    pub context_menu: String,
 }
 
 impl Default for OperationKeybindings {
@@ -40,6 +41,7 @@ impl Default for OperationKeybindings {
             delete: "dd".to_string(),
             copy: "yy".to_string(),
             paste: "p".to_string(),
+            context_menu: "cmd+j".to_string(),
         }
     }
 }
@@ -125,6 +127,7 @@ struct RawKeybindingsConfig {
     delete: Option<String>,
     copy: Option<String>,
     paste: Option<String>,
+    context_menu: Option<String>,
 }
 
 // ── AppConfig (public) ────────────────────────────────────────────────────────
@@ -222,6 +225,7 @@ fn build_app_config(raw: RawAppConfig) -> AppConfig {
         delete: raw.keybindings.delete.unwrap_or(defaults_kb.delete),
         copy: raw.keybindings.copy.unwrap_or(defaults_kb.copy),
         paste: raw.keybindings.paste.unwrap_or(defaults_kb.paste),
+        context_menu: raw.keybindings.context_menu.unwrap_or(defaults_kb.context_menu),
     };
 
     let fuzzy_finder = resolve_fuzzy_finder_config(raw.fuzzy_finder);

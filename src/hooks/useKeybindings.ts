@@ -11,7 +11,7 @@ interface KeybindingOptions {
   openSelected: () => void;
   jumpTargets: Record<string, string>;
   jumpToDirectory: (path: string) => void;
-  operationBindings: { delete: string; copy: string; paste: string };
+  operationBindings: { delete: string; copy: string; paste: string; context_menu: string };
   copySelected: () => void;
   cutSelected: () => void;
   deleteSelected: () => void;
@@ -25,6 +25,24 @@ interface KeybindingOptions {
   isFavoritesPopupOpen: boolean;
   onStartRename: () => void;
   isRenameOpen: boolean;
+  onOpenContextMenu: () => void;
+  isContextMenuOpen: boolean;
+}
+
+// Parse a keybinding string like "cmd+j" or "ctrl+shift+k" into its modifiers and key.
+// Allows config-driven bindings without hardcoding modifier checks at each call site.
+// (設定ファイルのキーバインド文字列をパースして各コールサイトでのハードコードを避ける)
+function matchesKeybinding(e: KeyboardEvent, binding: string): boolean {
+  const parts = binding.toLowerCase().split("+");
+  const key = parts[parts.length - 1];
+  const mods = parts.slice(0, -1);
+  return (
+    e.key.toLowerCase() === key &&
+    e.metaKey === (mods.includes("cmd") || mods.includes("meta")) &&
+    e.ctrlKey === mods.includes("ctrl") &&
+    e.altKey === (mods.includes("alt") || mods.includes("option")) &&
+    e.shiftKey === mods.includes("shift")
+  );
 }
 
 export function useKeybindings({
@@ -51,6 +69,8 @@ export function useKeybindings({
   isFavoritesPopupOpen,
   onStartRename,
   isRenameOpen,
+  onOpenContextMenu,
+  isContextMenuOpen,
 }: KeybindingOptions) {
   // Track g-prefix state with a ref to avoid re-renders and stale closure issues
   // (useRefで管理することで再レンダリングなしかつ古いクロージャ問題を回避する)
@@ -76,6 +96,10 @@ export function useKeybindings({
       // (インラインリネーム入力中はすべてのナビゲーションを無効にする)
       if (isRenameOpen) return;
 
+      // All navigation is disabled while the context menu is open (its own handler takes over)
+      // (コンテキストメニューが開いている間は自身のハンドラに委ねてここでは何もしない)
+      if (isContextMenuOpen) return;
+
       // Cmd+F opens the fuzzy finder (standard find shortcut that users expect)
       // (標準的なfindショートカットなのでCmd+Fでファジーファインダーを開く)
       if (e.metaKey && e.key === "f") {
@@ -97,6 +121,14 @@ export function useKeybindings({
       if (e.metaKey && e.key === "r") {
         e.preventDefault();
         onStartRename();
+        return;
+      }
+
+      // Configurable keybinding to open the context menu (default: Cmd+J)
+      // (設定可能なキーでコンテキストメニューを開く、デフォルトはCmd+J)
+      if (matchesKeybinding(e, operationBindings.context_menu)) {
+        e.preventDefault();
+        onOpenContextMenu();
         return;
       }
 
@@ -271,5 +303,7 @@ export function useKeybindings({
     isFavoritesPopupOpen,
     onStartRename,
     isRenameOpen,
+    onOpenContextMenu,
+    isContextMenuOpen,
   ]);
 }

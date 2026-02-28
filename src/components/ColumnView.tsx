@@ -27,6 +27,7 @@ interface Props {
   renamingPath?: string | null;       // Path of the entry currently being renamed
   onRenameConfirm?: (newName: string) => Promise<void>;
   onRenameCancel?: () => void;
+  onItemContextMenu?: (entry: FileEntry, x: number, y: number) => void;
 }
 
 function formatSize(bytes: number): string {
@@ -51,6 +52,7 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
   renamingPath,
   onRenameConfirm,
   onRenameCancel,
+  onItemContextMenu,
 }, ref) {
   const selectedRef = useRef<HTMLDivElement>(null);
   const prevEntriesRef = useRef(entries);
@@ -215,6 +217,13 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
             style={isCutHidden ? { height: 0, opacity: 0, padding: 0, overflow: "hidden", transition: "height 0.3s, opacity 0.3s, padding 0.3s" } : undefined}
             onClick={() => onSelect(index)}
             onDoubleClick={() => onNavigate(entry)}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              // Select the right-clicked item so context actions target the correct entry
+              // (右クリックしたアイテムを選択状態にしてコンテキスト操作が正しいエントリを対象にする)
+              onSelect(index);
+              onItemContextMenu?.(entry, e.clientX, e.clientY);
+            }}
           >
             {(() => {
               const url = icons?.get(cacheKeyFor(entry));
