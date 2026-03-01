@@ -22,7 +22,7 @@ walkdir = "2"
 open = "5"
 objc2 = "0.6"
 objc2-app-kit = { version = "0.3.2", features = ["NSWorkspace", "NSImage", "NSImageRep", "NSBitmapImageRep", "NSGraphics", "NSGraphicsContext"] }
-objc2-foundation = { version = "0.3.2", features = ["NSString", "NSData", "NSDictionary", "NSGeometry"] }
+objc2-foundation = { version = "0.3.2", features = ["NSString", "NSData", "NSDictionary", "NSGeometry", "NSURL", "NSArray"] }
 base64 = "0.22"
 tauri-plugin-drag = "2"
 image = { version = "0.25", default-features = false, features = ["png"] }

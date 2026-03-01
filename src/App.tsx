@@ -9,6 +9,7 @@ import FlyingClone from "./components/FlyingClone";
 import FuzzyFinder from "./components/FuzzyFinder";
 import FavoritesPopup from "./components/FavoritesPopup";
 import ContextMenu from "./components/ContextMenu";
+import OpenWithMenu from "./components/OpenWithMenu";
 import type { FlyingItemData } from "./components/FlyingClone";
 import { useFileState } from "./hooks/useFileState";
 import { useKeybindings } from "./hooks/useKeybindings";
@@ -52,6 +53,12 @@ function App() {
 
   const [pendingRename, setPendingRename] = useState<typeof entries[0] | null>(null);
   const [pendingNew, setPendingNew] = useState<"folder" | "file" | null>(null);
+
+  const [openWithMenu, setOpenWithMenu] = useState<{
+    isOpen: boolean;
+    position: { x: number; y: number } | null;
+    filePath: string | null;
+  }>({ isOpen: false, position: null, filePath: null });
 
   const handleNewItemConfirm = useCallback(async (name: string) => {
     if (!currentPath || !pendingNew) return;
@@ -161,6 +168,43 @@ function App() {
     contextMenu.open({ x, y });
   }, [contextMenu]);
 
+  // Shift+Enter trigger: position relative to the selected row's right edge
+  // (Shift+Enterトリガー時は選択行の右端を基準にメニューを表示する)
+  const handleOpenWith = useCallback(() => {
+    const entry = entries[selectedIndex];
+    if (!entry) return;
+    const rowEl = columnViewRef.current?.children[selectedIndex] as HTMLElement | undefined;
+    if (!rowEl) return;
+    const rect = rowEl.getBoundingClientRect();
+    setOpenWithMenu({ isOpen: true, position: { x: rect.right - 208 - 8, y: rect.top }, filePath: entry.path });
+  }, [selectedIndex, entries]);
+
+  // Context menu trigger: position to the right of the context menu card
+  // (コンテキストメニュー経由時はカード右隣に配置する)
+  const handleOpenWithFromContextMenu = useCallback(() => {
+    const entry = entries[selectedIndex];
+    if (!entry || !contextMenu.position) return;
+    const pos = contextMenu.position;
+    setOpenWithMenu({
+      isOpen: true,
+      position: { x: pos.x + 208 + 8, y: pos.y },
+      filePath: entry.path,
+    });
+  }, [selectedIndex, entries, contextMenu.position]);
+
+  // Escape in OpenWithMenu returns to ContextMenu — only close the submenu, not the parent
+  // (Escapeで親のContextMenuに戻るためOpenWithMenuだけ閉じる)
+  const closeOpenWith = useCallback(() => {
+    setOpenWithMenu({ isOpen: false, position: null, filePath: null });
+  }, []);
+
+  // After an app is selected, dismiss the entire menu stack (submenu + parent)
+  // (アプリ選択後はサブメニューと親メニューの両方を閉じる)
+  const closeOpenWithAndContextMenu = useCallback(() => {
+    setOpenWithMenu({ isOpen: false, position: null, filePath: null });
+    contextMenu.close();
+  }, [contextMenu]);
+
   // Reload directory listing without changing path — used after delete/paste
   // (パスを変えずにディレクトリ一覧を再取得する — 削除・貼り付け後に使う)
   const reload = () => navigate(currentPath);
@@ -238,10 +282,10 @@ function App() {
     entries,
     setSelectedIndex,
     navigate: () => {
+      // l only descends into directories; Enter is the sole key to open files
+      // (lはディレクトリへの移動専用。ファイルを開くのはEnterのみ)
       const entry = entries[selectedIndex];
-      if (!entry) return;
-      if (entry.is_dir) navigate(entry.path);
-      else openSelected(entry.path);
+      if (entry?.is_dir) navigate(entry.path);
     },
     goUp,
     openSelected: () => {
@@ -304,6 +348,8 @@ function App() {
     isRenameOpen: pendingRename !== null,
     onOpenContextMenu: openContextMenuAtRow,
     isContextMenuOpen: contextMenu.isOpen,
+    onOpenWith: handleOpenWith,
+    isOpenWithOpen: openWithMenu.isOpen,
     onCreateFolder: () => setPendingNew("folder"),
     onCreateFile: () => setPendingNew("file"),
     isNewItemOpen: pendingNew !== null,
@@ -424,11 +470,13 @@ function App() {
         position={contextMenu.position}
         onClose={contextMenu.close}
         hasPaste={clipboard.length > 0}
+        isOpenWithOpen={openWithMenu.isOpen}
         onOpen={() => {
           const entry = entries[selectedIndex];
           if (entry) openSelected(entry.path);
           contextMenu.close();
         }}
+        onOpenWith={handleOpenWithFromContextMenu}
         onRename={() => {
           const entry = entries[selectedIndex];
           if (entry) setPendingRename(entry);
@@ -442,6 +490,19 @@ function App() {
           const entry = entries[selectedIndex];
           if (entry) confirmDelete(entry);
           contextMenu.close();
+        }}
+      />
+      <OpenWithMenu
+        isOpen={openWithMenu.isOpen}
+        position={openWithMenu.position}
+        filePath={openWithMenu.filePath}
+        onClose={closeOpenWith}
+        onSelectApp={async (appPath) => {
+          const fp = openWithMenu.filePath;
+          // Close the full menu stack before the async open so the UI feels instant
+          // (UIをすぐ消してからファイルを開くことで操作感を即時にする)
+          closeOpenWithAndContextMenu();
+          if (fp) await invoke("open_file_with_app", { path: fp, appPath }).catch(console.error);
         }}
       />
     </div>

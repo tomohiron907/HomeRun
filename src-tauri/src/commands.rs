@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use serde::Serialize;
 
 use crate::fs_ops::{self, FileEntry};
+use crate::macos_apps::AppInfo;
 
 // ── File operation types ──────────────────────────────────────────────────────
 
@@ -64,6 +65,54 @@ pub async fn open_file(path: String) -> Result<(), String> {
     tokio::task::spawn_blocking(move || open::that(&path).map_err(|e| e.to_string()))
         .await
         .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn get_open_with_apps(path: String) -> Result<Vec<AppInfo>, String> {
+    // Launch Services query does file I/O internally — offload to blocking thread
+    // (NSWorkspaceはファイルI/Oを行うためblockingスレッドで実行する)
+    tokio::task::spawn_blocking(move || crate::macos_apps::apps_for_path(&path))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn open_file_with_app(path: String, app_path: String) -> Result<(), String> {
+    // `open -a` handles sandbox path bookmarks correctly without requiring UI thread
+    // (open -aはサンドボックスパスブックマークを正しく扱い、UIスレッドも不要)
+    tokio::task::spawn_blocking(move || {
+        let out = std::process::Command::new("open")
+            .args(["-a", &app_path, &path])
+            .output()
+            .map_err(|e| e.to_string())?;
+        if out.status.success() {
+            Ok(())
+        } else {
+            Err(String::from_utf8_lossy(&out.stderr).trim().to_string())
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn pick_app_to_open_with() -> Result<Option<String>, String> {
+    // osascript exits non-zero on user cancel — treat as None, not an error
+    // (ユーザーキャンセル時はosascriptが非ゼロ終了するためNoneとして扱う)
+    tokio::task::spawn_blocking(|| {
+        let out = std::process::Command::new("osascript")
+            .args(["-e", "POSIX path of (choose application as alias)"])
+            .output()
+            .map_err(|e| e.to_string())?;
+        if out.status.success() {
+            let p = String::from_utf8_lossy(&out.stdout).trim().to_string();
+            Ok(if p.is_empty() { None } else { Some(p) })
+        } else {
+            Ok(None)
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]

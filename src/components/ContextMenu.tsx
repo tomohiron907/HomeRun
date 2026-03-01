@@ -5,7 +5,9 @@ interface ContextMenuProps {
   position: { x: number; y: number } | null;
   onClose: () => void;
   hasPaste: boolean;
+  isOpenWithOpen: boolean;
   onOpen: () => void;
+  onOpenWith: () => void;
   onRename: () => void;
   onCopy: () => void;
   onPaste: () => void;
@@ -27,7 +29,9 @@ export default function ContextMenu({
   position,
   onClose,
   hasPaste,
+  isOpenWithOpen,
   onOpen,
+  onOpenWith,
   onRename,
   onCopy,
   onPaste,
@@ -49,8 +53,11 @@ export default function ContextMenu({
 
   // Build the item list dynamically so indices stay consistent regardless of hasPaste
   // (hasPasteに関わらずインデックスが一貫するよう動的にリストを構築する)
-  const items: { label: string; hint: string; action: () => void; danger?: boolean }[] = [
+  const items: { label: string; hint: string; action: () => void; danger?: boolean; submenu?: boolean }[] = [
     { label: "Open", hint: "Enter", action: onOpen },
+    // submenu flag prevents this item from closing the menu — it opens a child card instead
+    // (submenuフラグでこのアイテムが親メニューを閉じないようにする)
+    { label: "Open With", hint: "▶", action: onOpenWith, submenu: true },
     { label: "Rename", hint: "⌘R", action: onRename },
     { label: "Copy", hint: "⌘C", action: onCopy },
     ...(hasPaste ? [{ label: "Paste", hint: "⌘V", action: onPaste }] : []),
@@ -69,6 +76,12 @@ export default function ContextMenu({
     if (!isOpen) return;
 
     function handleKeyDown(e: KeyboardEvent) {
+      // Defer all key handling to the OpenWith submenu while it is open;
+      // its handler was registered later but fires after ours due to capture order,
+      // so we must explicitly skip here to avoid double-processing
+      // (OpenWithが開いている間はそちらのハンドラに委ねるため早期リターンする)
+      if (isOpenWithOpen) return;
+
       switch (e.key) {
         case "Escape":
           e.preventDefault();
@@ -78,10 +91,23 @@ export default function ContextMenu({
         case "Enter": {
           e.preventDefault();
           e.stopPropagation();
-          items[selectedIndex]?.action();
-          onClose();
+          const item = items[selectedIndex];
+          item?.action();
+          // Submenu items open a child card — don't close the parent menu
+          // (サブメニューアイテムは子カードを開くので親を閉じない)
+          if (!item?.submenu) onClose();
           break;
         }
+        case "ArrowRight":
+        case "l":
+          e.preventDefault();
+          e.stopPropagation();
+          // ArrowRight / l expand the submenu without closing the parent
+          // (ArrowRight / l でサブメニューを展開するが親は閉じない)
+          if (items[selectedIndex]?.submenu) {
+            items[selectedIndex].action();
+          }
+          break;
         case "ArrowUp":
         case "k":
           e.preventDefault();
@@ -105,7 +131,7 @@ export default function ContextMenu({
     return () => document.removeEventListener("keydown", handleKeyDown, { capture: true });
   // items array changes when hasPaste changes, so include hasPaste in deps
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, selectedIndex, onClose, hasPaste, onOpen, onRename, onCopy, onPaste, onNewFolder, onNewFile, onTrash]);
+  }, [isOpen, isOpenWithOpen, selectedIndex, onClose, hasPaste, onOpen, onOpenWith, onRename, onCopy, onPaste, onNewFolder, onNewFile, onTrash]);
 
   if (!isOpen || !position) return null;
 
@@ -162,7 +188,7 @@ export default function ContextMenu({
                 onMouseEnter={() => setSelectedIndex(i)}
                 onClick={() => {
                   item.action();
-                  onClose();
+                  if (!item.submenu) onClose();
                 }}
               >
                 <span className={item.danger && i === selectedIndex ? "text-red-300" : undefined}>

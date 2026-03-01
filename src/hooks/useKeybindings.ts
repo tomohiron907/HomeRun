@@ -27,6 +27,8 @@ interface KeybindingOptions {
   isRenameOpen: boolean;
   onOpenContextMenu: () => void;
   isContextMenuOpen: boolean;
+  onOpenWith: () => void;
+  isOpenWithOpen: boolean;
   onCreateFolder: () => void;
   onCreateFile: () => void;
   isNewItemOpen: boolean;
@@ -74,6 +76,8 @@ export function useKeybindings({
   isRenameOpen,
   onOpenContextMenu,
   isContextMenuOpen,
+  onOpenWith,
+  isOpenWithOpen,
   onCreateFolder,
   onCreateFile,
   isNewItemOpen,
@@ -109,6 +113,10 @@ export function useKeybindings({
       // All navigation is disabled while the context menu is open (its own handler takes over)
       // (コンテキストメニューが開いている間は自身のハンドラに委ねてここでは何もしない)
       if (isContextMenuOpen) return;
+
+      // All navigation is disabled while the Open With menu is open (its own handler takes over)
+      // (Open Withメニューが開いている間は自身のハンドラに委ねてここでは何もしない)
+      if (isOpenWithOpen) return;
 
       // Cmd+F opens the fuzzy finder (standard find shortcut that users expect)
       // (標準的なfindショートカットなのでCmd+Fでファジーファインダーを開く)
@@ -152,6 +160,14 @@ export function useKeybindings({
       if (matchesKeybinding(e, operationBindings.context_menu)) {
         e.preventDefault();
         onOpenContextMenu();
+        return;
+      }
+
+      // Shift+Enter selects the opening app; plain Enter opens with the default
+      // (Shift+Enterでアプリ選択、plainなEnterはデフォルトアプリで開く)
+      if (e.key === "Enter" && e.shiftKey) {
+        e.preventDefault();
+        onOpenWith();
         return;
       }
 
@@ -328,6 +344,8 @@ export function useKeybindings({
     isRenameOpen,
     onOpenContextMenu,
     isContextMenuOpen,
+    onOpenWith,
+    isOpenWithOpen,
     onCreateFolder,
     onCreateFile,
     isNewItemOpen,

@@ -2,6 +2,7 @@ mod commands;
 mod config;
 mod frecency;
 mod fs_ops;
+mod macos_apps;
 mod macos_icon;
 mod macos_preview;
 mod search_index;
@@ -151,6 +152,9 @@ pub fn run() {
             commands::rename_file,
             commands::create_directory,
             commands::create_file,
+            commands::get_open_with_apps,
+            commands::open_file_with_app,
+            commands::pick_app_to_open_with,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
