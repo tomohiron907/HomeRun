@@ -51,6 +51,8 @@ context_menu = "cmd+j"
 new_folder = "cmd+shift+n"
 # cmd+n: 新規ファイルを作成 (カーソル直下にインライン入力)
 new_file = "cmd+n"
+# cmd+y: 訪問済みディレクトリの履歴ポップアップを開く
+history = "cmd+y"
 
 # ── Fuzzy Finder (/ または Cmd+F) ──────────────────────────────────────────
 # ファジーファインダーで優先検索するディレクトリを設定します。

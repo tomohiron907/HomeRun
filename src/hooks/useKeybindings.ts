@@ -11,7 +11,7 @@ interface KeybindingOptions {
   openSelected: () => void;
   jumpTargets: Record<string, string>;
   jumpToDirectory: (path: string) => void;
-  operationBindings: { delete: string; copy: string; paste: string; context_menu: string; new_folder: string; new_file: string };
+  operationBindings: { delete: string; copy: string; paste: string; context_menu: string; new_folder: string; new_file: string; history: string };
   copySelected: () => void;
   cutSelected: () => void;
   deleteSelected: () => void;
@@ -23,6 +23,8 @@ interface KeybindingOptions {
   isFuzzyFinderOpen: boolean;
   onOpenFavoritesPopup: () => void;
   isFavoritesPopupOpen: boolean;
+  onOpenHistoryPopup: () => void;
+  isHistoryPopupOpen: boolean;
   onStartRename: () => void;
   isRenameOpen: boolean;
   onOpenContextMenu: () => void;
@@ -72,6 +74,8 @@ export function useKeybindings({
   isFuzzyFinderOpen,
   onOpenFavoritesPopup,
   isFavoritesPopupOpen,
+  onOpenHistoryPopup,
+  isHistoryPopupOpen,
   onStartRename,
   isRenameOpen,
   onOpenContextMenu,
@@ -102,6 +106,10 @@ export function useKeybindings({
       // (お気に入りポップアップが開いている間はナビゲーションをすべて無効にする)
       if (isFavoritesPopupOpen) return;
 
+      // All navigation is disabled while the history popup has focus
+      // (履歴ポップアップが開いている間はナビゲーションをすべて無効にする)
+      if (isHistoryPopupOpen) return;
+
       // All navigation is disabled while an inline rename input is active
       // (インラインリネーム入力中はすべてのナビゲーションを無効にする)
       if (isRenameOpen) return;
@@ -131,6 +139,14 @@ export function useKeybindings({
       if (e.metaKey && e.key === "g") {
         e.preventDefault();
         onOpenFavoritesPopup();
+        return;
+      }
+
+      // Config-driven keybinding for the history popup (default: Cmd+Y)
+      // (設定可能なキーで履歴ポップアップを開く、デフォルトはCmd+Y)
+      if (matchesKeybinding(e, operationBindings.history)) {
+        e.preventDefault();
+        onOpenHistoryPopup();
         return;
       }
 
@@ -340,6 +356,8 @@ export function useKeybindings({
     isFuzzyFinderOpen,
     onOpenFavoritesPopup,
     isFavoritesPopupOpen,
+    onOpenHistoryPopup,
+    isHistoryPopupOpen,
     onStartRename,
     isRenameOpen,
     onOpenContextMenu,

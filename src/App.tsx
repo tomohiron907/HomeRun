@@ -8,6 +8,7 @@ import StagingArea from "./components/StagingArea";
 import FlyingClone from "./components/FlyingClone";
 import FuzzyFinder from "./components/FuzzyFinder";
 import FavoritesPopup from "./components/FavoritesPopup";
+import HistoryPopup from "./components/HistoryPopup";
 import ContextMenu from "./components/ContextMenu";
 import OpenWithMenu from "./components/OpenWithMenu";
 import type { FlyingItemData } from "./components/FlyingClone";
@@ -19,6 +20,8 @@ import { useFuzzyFinder } from "./hooks/useFuzzyFinder";
 import type { FuzzyResult } from "./hooks/useFuzzyFinder";
 import { useFavoritesPopup } from "./hooks/useFavoritesPopup";
 import type { FavoriteItem } from "./hooks/useFavoritesPopup";
+import { useHistoryPopup } from "./hooks/useHistoryPopup";
+import type { HistoryEntry } from "./hooks/useHistoryPopup";
 import { useContextMenu } from "./hooks/useContextMenu";
 
 interface OperationKeybindings {
@@ -28,6 +31,7 @@ interface OperationKeybindings {
   context_menu: string;
   new_folder: string;
   new_file: string;
+  history: string;
 }
 
 function App() {
@@ -49,6 +53,7 @@ function App() {
 
   const fuzzyFinder = useFuzzyFinder(currentPath);
   const favoritesPopup = useFavoritesPopup();
+  const historyPopup = useHistoryPopup();
   const contextMenu = useContextMenu();
 
   const [pendingRename, setPendingRename] = useState<typeof entries[0] | null>(null);
@@ -64,9 +69,12 @@ function App() {
     if (!currentPath || !pendingNew) return;
     const cmd = pendingNew === "folder" ? "create_directory" : "create_file";
     const newPath = await invoke<string>(cmd, { parentDir: currentPath, name });
+    // Record the directory where an item was created as a destination
+    // (アイテムを作成したディレクトリを目的地として履歴に記録する)
+    historyPopup.push(currentPath);
     setPendingNew(null);
     jumpToFile(newPath);
-  }, [currentPath, pendingNew, jumpToFile]);
+  }, [currentPath, pendingNew, jumpToFile, historyPopup.push]);
 
   const handleFavoritesSelect = useCallback(
     (item: FavoriteItem) => {
@@ -74,6 +82,14 @@ function App() {
       navigate(item.path);
     },
     [favoritesPopup, navigate]
+  );
+
+  const handleHistorySelect = useCallback(
+    (item: HistoryEntry) => {
+      historyPopup.close();
+      navigate(item.path);
+    },
+    [historyPopup, navigate]
   );
 
   const handleFuzzyConfirm = useCallback(
@@ -90,7 +106,7 @@ function App() {
 
   const [jumpTargets, setJumpTargets] = useState<Record<string, string>>({});
   const [operationBindings, setOperationBindings] =
-    useState<OperationKeybindings>({ delete: "dd", copy: "yy", paste: "p", context_menu: "cmd+j", new_folder: "cmd+shift+n", new_file: "cmd+n" });
+    useState<OperationKeybindings>({ delete: "dd", copy: "yy", paste: "p", context_menu: "cmd+j", new_folder: "cmd+shift+n", new_file: "cmd+n", history: "cmd+y" });
 
   const {
     clipboard,
@@ -245,6 +261,9 @@ function App() {
     // (重複エントリにはフライングクローンを生成しない)
     if (clipboard.some((e) => e.entry.path === entry.path)) return;
 
+    // Record as destination only when a new copy action actually starts
+    // (実際にコピー操作が行われたディレクトリを目的地として履歴に記録する)
+    historyPopup.push(currentPath);
     const rowEl = columnViewRef.current?.children[selectedIndex] as HTMLElement | undefined;
     const rowRect = rowEl?.getBoundingClientRect();
     copySelected(entry);
@@ -252,10 +271,14 @@ function App() {
       const target = getStagingTarget();
       addFlyingItem(entry, rowRect, target.x, target.y);
     }
-  }, [entries, selectedIndex, clipboard, copySelected]);
+  }, [entries, selectedIndex, clipboard, currentPath, copySelected, historyPopup.push]);
 
   const handlePasteToDir = useCallback(() => {
     if (clipboard.length === 0) return;
+
+    // Record as destination when files are actually pasted here
+    // (ファイルを貼り付けた先を目的地として履歴に記録する)
+    historyPopup.push(currentPath);
 
     // Capture staging item positions before paste clears them
     // (ペーストでクリアされる前にステージングアイテムの位置をキャプチャする)
@@ -274,7 +297,7 @@ function App() {
     });
 
     pasteToDir(currentPath, reload);
-  }, [clipboard, currentPath, pasteToDir]);
+  }, [clipboard, currentPath, pasteToDir, historyPopup.push]);
 
   useKeybindings({
     selectedIndex,
@@ -290,7 +313,12 @@ function App() {
     goUp,
     openSelected: () => {
       const entry = entries[selectedIndex];
-      if (entry) openSelected(entry.path);
+      if (entry) {
+        // Record the directory where a file was opened as a destination
+        // (ファイルを開いたディレクトリを目的地として履歴に記録する)
+        historyPopup.push(currentPath);
+        openSelected(entry.path);
+      }
     },
     jumpTargets,
     jumpToDirectory: navigate,
@@ -301,6 +329,9 @@ function App() {
       if (!entry) return;
       if (clipboard.some((e) => e.entry.path === entry.path)) return;
 
+      // Record as destination only when a new cut action actually starts
+      // (実際にカット操作が行われたディレクトリを目的地として履歴に記録する)
+      historyPopup.push(currentPath);
       const rowEl = columnViewRef.current?.children[selectedIndex] as HTMLElement | undefined;
       const rowRect = rowEl?.getBoundingClientRect();
       cutSelected(entry);
@@ -341,6 +372,8 @@ function App() {
     isFuzzyFinderOpen: fuzzyFinder.isOpen,
     onOpenFavoritesPopup: favoritesPopup.open,
     isFavoritesPopupOpen: favoritesPopup.isOpen,
+    onOpenHistoryPopup: historyPopup.open,
+    isHistoryPopupOpen: historyPopup.isOpen,
     onStartRename: () => {
       const entry = entries[selectedIndex];
       if (entry) setPendingRename(entry);
@@ -408,6 +441,9 @@ function App() {
           cutPaths={cutPaths}
           renamingPath={pendingRename?.path ?? null}
           onRenameConfirm={async (newName) => {
+            // Record as destination when the user renames a file here
+            // (リネームを行ったディレクトリを目的地として履歴に記録する)
+            historyPopup.push(currentPath);
             await invoke("rename_file", { path: pendingRename!.path, newName });
             setPendingRename(null);
             reload();
@@ -424,14 +460,17 @@ function App() {
       {pendingDelete && (
         <ConfirmDialog
           entry={pendingDelete}
-          onConfirm={() =>
+          onConfirm={() => {
+            // Record as destination when the user confirms deletion here
+            // (削除を確定したディレクトリを目的地として履歴に記録する)
+            historyPopup.push(currentPath);
             executeDelete(pendingDelete.path, () => {
               reload();
               // Clamp index so the cursor doesn't go out of bounds after deletion
               // (削除後にインデックスが範囲外にならないようクランプする)
               setSelectedIndex(Math.max(0, selectedIndex - 1));
-            })
-          }
+            });
+          }}
           onCancel={cancelDelete}
         />
       )}
@@ -465,6 +504,15 @@ function App() {
         onMoveDown={() => favoritesPopup.moveDown(favoritesPopup.favorites.length)}
         onEject={favoritesPopup.eject}
       />
+      <HistoryPopup
+        isOpen={historyPopup.isOpen}
+        history={historyPopup.history}
+        selectedIndex={historyPopup.selectedIndex}
+        onSelect={handleHistorySelect}
+        onClose={historyPopup.close}
+        onMoveUp={historyPopup.moveUp}
+        onMoveDown={() => historyPopup.moveDown(historyPopup.history.length)}
+      />
       <ContextMenu
         isOpen={contextMenu.isOpen}
         position={contextMenu.position}
@@ -473,7 +521,10 @@ function App() {
         isOpenWithOpen={openWithMenu.isOpen}
         onOpen={() => {
           const entry = entries[selectedIndex];
-          if (entry) openSelected(entry.path);
+          if (entry) {
+            historyPopup.push(currentPath);
+            openSelected(entry.path);
+          }
           contextMenu.close();
         }}
         onOpenWith={handleOpenWithFromContextMenu}
@@ -499,6 +550,9 @@ function App() {
         onClose={closeOpenWith}
         onSelectApp={async (appPath) => {
           const fp = openWithMenu.filePath;
+          // Record as destination when the user opens a file with a specific app here
+          // (アプリ指定でファイルを開いたディレクトリを目的地として履歴に記録する)
+          historyPopup.push(currentPath);
           // Close the full menu stack before the async open so the UI feels instant
           // (UIをすぐ消してからファイルを開くことで操作感を即時にする)
           closeOpenWithAndContextMenu();
