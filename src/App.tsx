@@ -32,6 +32,7 @@ interface OperationKeybindings {
   new_folder: string;
   new_file: string;
   history: string;
+  copy_path: string;
 }
 
 function App() {
@@ -104,9 +105,14 @@ function App() {
     [fuzzyFinder, navigate, jumpToFile]
   );
 
+  const handleCopyPath = useCallback(() => {
+    const entry = entries[selectedIndex];
+    if (entry) navigator.clipboard.writeText(entry.path);
+  }, [entries, selectedIndex]);
+
   const [jumpTargets, setJumpTargets] = useState<Record<string, string>>({});
   const [operationBindings, setOperationBindings] =
-    useState<OperationKeybindings>({ delete: "dd", copy: "yy", paste: "p", context_menu: "cmd+j", new_folder: "cmd+shift+n", new_file: "cmd+n", history: "cmd+y" });
+    useState<OperationKeybindings>({ delete: "dd", copy: "yy", paste: "p", context_menu: "cmd+j", new_folder: "cmd+shift+n", new_file: "cmd+n", history: "cmd+y", copy_path: "cmd+p" });
 
   const {
     clipboard,
@@ -379,6 +385,7 @@ function App() {
       if (entry) setPendingRename(entry);
     },
     isRenameOpen: pendingRename !== null,
+    onCopyPath: handleCopyPath,
     onOpenContextMenu: openContextMenuAtRow,
     isContextMenuOpen: contextMenu.isOpen,
     onOpenWith: handleOpenWith,
@@ -534,6 +541,7 @@ function App() {
           contextMenu.close();
         }}
         onCopy={() => { handleCopySelected(); contextMenu.close(); }}
+        onCopyPath={() => { handleCopyPath(); contextMenu.close(); }}
         onPaste={() => { handlePasteToDir(); contextMenu.close(); }}
         onNewFolder={() => { setPendingNew("folder"); contextMenu.close(); }}
         onNewFile={() => { setPendingNew("file"); contextMenu.close(); }}

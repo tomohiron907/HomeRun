@@ -11,7 +11,7 @@ interface KeybindingOptions {
   openSelected: () => void;
   jumpTargets: Record<string, string>;
   jumpToDirectory: (path: string) => void;
-  operationBindings: { delete: string; copy: string; paste: string; context_menu: string; new_folder: string; new_file: string; history: string };
+  operationBindings: { delete: string; copy: string; paste: string; context_menu: string; new_folder: string; new_file: string; history: string; copy_path: string };
   copySelected: () => void;
   cutSelected: () => void;
   deleteSelected: () => void;
@@ -34,6 +34,7 @@ interface KeybindingOptions {
   onCreateFolder: () => void;
   onCreateFile: () => void;
   isNewItemOpen: boolean;
+  onCopyPath: () => void;
 }
 
 // Parse a keybinding string like "cmd+j" or "ctrl+shift+k" into its modifiers and key.
@@ -85,6 +86,7 @@ export function useKeybindings({
   onCreateFolder,
   onCreateFile,
   isNewItemOpen,
+  onCopyPath,
 }: KeybindingOptions) {
   // Track g-prefix state with a ref to avoid re-renders and stale closure issues
   // (useRefで管理することで再レンダリングなしかつ古いクロージャ問題を回避する)
@@ -168,6 +170,14 @@ export function useKeybindings({
       if (matchesKeybinding(e, operationBindings.new_file)) {
         e.preventDefault();
         onCreateFile();
+        return;
+      }
+
+      // Config-driven keybinding to copy the selected item's path to the clipboard (default: Cmd+P)
+      // (設定可能なキーでパスをクリップボードにコピーする、デフォルトはCmd+P)
+      if (matchesKeybinding(e, operationBindings.copy_path)) {
+        e.preventDefault();
+        onCopyPath();
         return;
       }
 
@@ -367,5 +377,6 @@ export function useKeybindings({
     onCreateFolder,
     onCreateFile,
     isNewItemOpen,
+    onCopyPath,
   ]);
 }

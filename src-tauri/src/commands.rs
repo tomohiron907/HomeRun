@@ -16,6 +16,7 @@ pub struct OperationKeybindingsDto {
     pub new_folder: String,
     pub new_file: String,
     pub history: String,
+    pub copy_path: String,
 }
 
 #[tauri::command]
@@ -179,6 +180,7 @@ pub fn get_operation_keybindings() -> OperationKeybindingsDto {
         new_folder: kb.new_folder,
         new_file: kb.new_file,
         history: kb.history,
+        copy_path: kb.copy_path,
     }
 }
 

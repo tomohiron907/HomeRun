@@ -10,6 +10,7 @@ interface ContextMenuProps {
   onOpenWith: () => void;
   onRename: () => void;
   onCopy: () => void;
+  onCopyPath: () => void;
   onPaste: () => void;
   onNewFolder: () => void;
   onNewFile: () => void;
@@ -34,6 +35,7 @@ export default function ContextMenu({
   onOpenWith,
   onRename,
   onCopy,
+  onCopyPath,
   onPaste,
   onNewFolder,
   onNewFile,
@@ -60,6 +62,7 @@ export default function ContextMenu({
     { label: "Open With", hint: "▶", action: onOpenWith, submenu: true },
     { label: "Rename", hint: "⌘R", action: onRename },
     { label: "Copy", hint: "⌘C", action: onCopy },
+    { label: "Copy Path", hint: "⌘P", action: onCopyPath },
     ...(hasPaste ? [{ label: "Paste", hint: "⌘V", action: onPaste }] : []),
     { label: "New Folder", hint: "⌘⇧N", action: onNewFolder },
     { label: "New File", hint: "⌘N", action: onNewFile },
@@ -131,7 +134,7 @@ export default function ContextMenu({
     return () => document.removeEventListener("keydown", handleKeyDown, { capture: true });
   // items array changes when hasPaste changes, so include hasPaste in deps
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, isOpenWithOpen, selectedIndex, onClose, hasPaste, onOpen, onOpenWith, onRename, onCopy, onPaste, onNewFolder, onNewFile, onTrash]);
+  }, [isOpen, isOpenWithOpen, selectedIndex, onClose, hasPaste, onOpen, onOpenWith, onRename, onCopy, onCopyPath, onPaste, onNewFolder, onNewFile, onTrash]);
 
   if (!isOpen || !position) return null;
 
