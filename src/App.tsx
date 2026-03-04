@@ -455,7 +455,7 @@ function App() {
         {/* Active directory column */}
         <ColumnView
           ref={columnViewRef}
-          flexClass={isPreviewMode ? "flex-[3]" : "flex-[4]"}
+          flexClass={isPreviewMode ? "flex-[2]" : "flex-[4]"}
           entries={entries}
           selectedIndex={selectedIndex}
           onSelect={setSelectedIndex}
@@ -486,7 +486,7 @@ function App() {
         />
         <Preview
           entry={selectedEntry}
-          className={isPreviewMode ? "flex-[7]" : "flex-[3]"}
+          className={isPreviewMode ? "flex-[8]" : "flex-[3]"}
           icons={icons}
           isPreviewMode={isPreviewMode}
         />

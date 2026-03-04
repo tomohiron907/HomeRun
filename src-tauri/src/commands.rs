@@ -691,9 +691,9 @@ fn centered_position(
     tauri::PhysicalPosition::new(x, y)
 }
 
-// Resize to 80% of the current monitor so the large preview has enough room without
-// covering the full screen — matches typical IDE "distraction-free" sizing conventions
-// (画面を完全に覆わずに大きなプレビューを表示するため、モニターの80%にリサイズする)
+// Resize to 90% of the current monitor so the large preview has maximum room
+// while still leaving a visible border that confirms the window isn't fullscreen
+// (プレビューの表示領域を最大化しつつ、フルスクリーンではないことが分かる余白を残すため90%にする)
 #[tauri::command]
 pub async fn enter_preview_window(window: tauri::WebviewWindow) -> Result<(), String> {
     let monitor = window
@@ -702,8 +702,8 @@ pub async fn enter_preview_window(window: tauri::WebviewWindow) -> Result<(), St
         .ok_or("no monitor")?;
     let mon_size = monitor.size();
     let mon_pos = monitor.position();
-    let w = (mon_size.width as f64 * 0.80) as u32;
-    let h = (mon_size.height as f64 * 0.80) as u32;
+    let w = (mon_size.width as f64 * 0.90) as u32;
+    let h = (mon_size.height as f64 * 0.90) as u32;
     let pos = centered_position(*mon_pos, *mon_size, w, h);
     window
         .set_size(tauri::Size::Physical(tauri::PhysicalSize::new(w, h)))
