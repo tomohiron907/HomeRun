@@ -158,11 +158,13 @@ pub async fn get_drag_icon_path(path: String) -> Result<String, String> {
 }
 
 /// Render a thumbnail for image/PDF files via NSImage and return a data URL.
-/// Offloaded to a blocking thread because NSImage I/O is synchronous
-/// (NSImageのI/Oは同期なのでasync executorをブロックしないようblocking threadに移す)
+/// Offloaded to a blocking thread because NSImage I/O is synchronous.
+/// `size` is the max long-edge in points; callers choose 300 for the narrow panel
+/// and a larger value (e.g. 1600) for the expanded preview mode.
+/// (NSImageのI/Oは同期なのでblocking threadに移す。sizeはプレビューサイズに応じて呼び出し側が指定する)
 #[tauri::command]
-pub async fn get_file_thumbnail(path: String) -> Result<String, String> {
-    tokio::task::spawn_blocking(move || crate::macos_preview::thumbnail_for_path(&path, 300.0))
+pub async fn get_file_thumbnail(path: String, size: f64) -> Result<String, String> {
+    tokio::task::spawn_blocking(move || crate::macos_preview::thumbnail_for_path(&path, size))
         .await
         .map_err(|e| e.to_string())?
 }
@@ -666,6 +668,88 @@ pub async fn create_file(parent_dir: String, name: String) -> Result<String, Str
         dest.to_str()
             .map(|s| s.to_string())
             .ok_or_else(|| "path encoding error".to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+// ── Preview window commands ────────────────────────────────────────────────────
+
+// ── Preview window commands ────────────────────────────────────────────────────
+
+// Compute centered position explicitly rather than calling window.center() to avoid a race
+// where macOS hasn't committed the new size yet when center() calculates the target coordinates.
+// (set_sizeの確定前にcenter()が走る競合を避けるため、モニター座標から中央位置を直接計算する)
+fn centered_position(
+    mon_pos: tauri::PhysicalPosition<i32>,
+    mon_size: tauri::PhysicalSize<u32>,
+    win_w: u32,
+    win_h: u32,
+) -> tauri::PhysicalPosition<i32> {
+    let x = mon_pos.x + (mon_size.width as i32 - win_w as i32) / 2;
+    let y = mon_pos.y + (mon_size.height as i32 - win_h as i32) / 2;
+    tauri::PhysicalPosition::new(x, y)
+}
+
+// Resize to 80% of the current monitor so the large preview has enough room without
+// covering the full screen — matches typical IDE "distraction-free" sizing conventions
+// (画面を完全に覆わずに大きなプレビューを表示するため、モニターの80%にリサイズする)
+#[tauri::command]
+pub async fn enter_preview_window(window: tauri::WebviewWindow) -> Result<(), String> {
+    let monitor = window
+        .current_monitor()
+        .map_err(|e| e.to_string())?
+        .ok_or("no monitor")?;
+    let mon_size = monitor.size();
+    let mon_pos = monitor.position();
+    let w = (mon_size.width as f64 * 0.80) as u32;
+    let h = (mon_size.height as f64 * 0.80) as u32;
+    let pos = centered_position(*mon_pos, *mon_size, w, h);
+    window
+        .set_size(tauri::Size::Physical(tauri::PhysicalSize::new(w, h)))
+        .map_err(|e| e.to_string())?;
+    window
+        .set_position(tauri::Position::Physical(pos))
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+// Restore the default 900×600 size used at startup so the window returns to its normal state
+// (起動時と同じデフォルトサイズに戻す)
+#[tauri::command]
+pub async fn exit_preview_window(window: tauri::WebviewWindow) -> Result<(), String> {
+    let monitor = window
+        .current_monitor()
+        .map_err(|e| e.to_string())?
+        .ok_or("no monitor")?;
+    let mon_size = monitor.size();
+    let mon_pos = monitor.position();
+    let scale = monitor.scale_factor();
+    // Convert logical 900×600 to physical pixels to compute the exact center offset
+    // (論理サイズを物理ピクセルに変換して正確な中央オフセットを算出する)
+    let phys_w = (900.0 * scale) as u32;
+    let phys_h = (600.0 * scale) as u32;
+    let pos = centered_position(*mon_pos, *mon_size, phys_w, phys_h);
+    window
+        .set_size(tauri::Size::Logical(tauri::LogicalSize::new(900.0, 600.0)))
+        .map_err(|e| e.to_string())?;
+    window
+        .set_position(tauri::Position::Physical(pos))
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+// Cap at 100 KB to keep IPC payload small and avoid freezing the UI on huge files
+// (IPC転送量を抑えてUIのフリーズを避けるため100KBで打ち切る)
+#[tauri::command]
+pub async fn read_text_file(path: String) -> Result<String, String> {
+    const MAX_BYTES: u64 = 100_000;
+    tokio::task::spawn_blocking(move || {
+        use std::io::Read;
+        let f = std::fs::File::open(&path).map_err(|e| e.to_string())?;
+        let mut buf = Vec::new();
+        f.take(MAX_BYTES).read_to_end(&mut buf).map_err(|e| e.to_string())?;
+        Ok::<_, String>(String::from_utf8_lossy(&buf).into_owned())
     })
     .await
     .map_err(|e| e.to_string())?

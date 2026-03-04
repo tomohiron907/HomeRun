@@ -2,8 +2,8 @@ import { useState, useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { FileEntry } from "../types";
 
-// Keyed by full path because two files with the same extension can have different content
-// (同じ拡張子でも内容が異なるためアイコンキャッシュと違いフルパスをキーにする)
+// Keyed by "path@size" so the same file cached at 300px doesn't overwrite the 1600px entry
+// (同一ファイルでもサイズが異なるキャッシュエントリを区別するためサイズをキーに含める)
 const previewCache = new Map<string, string | null>();
 
 const PREVIEWABLE = new Set([
@@ -15,7 +15,7 @@ function isPreviewable(entry: FileEntry): boolean {
   return !entry.is_dir && PREVIEWABLE.has(entry.extension.toLowerCase());
 }
 
-export function useFilePreview(entry: FileEntry | null): string | null {
+export function useFilePreview(entry: FileEntry | null, maxSize: number = 300): string | null {
   const [preview, setPreview] = useState<string | null>(null);
 
   useEffect(() => {
@@ -25,9 +25,10 @@ export function useFilePreview(entry: FileEntry | null): string | null {
     }
 
     const { path } = entry;
+    const cacheKey = `${path}@${maxSize}`;
 
-    if (previewCache.has(path)) {
-      setPreview(previewCache.get(path) ?? null);
+    if (previewCache.has(cacheKey)) {
+      setPreview(previewCache.get(cacheKey) ?? null);
       return;
     }
 
@@ -35,20 +36,20 @@ export function useFilePreview(entry: FileEntry | null): string | null {
     // (素早く切り替えた際に古いレスポンスが新しい選択を上書きしないようキャンセルフラグを使う)
     let cancelled = false;
 
-    invoke<string>("get_file_thumbnail", { path })
+    invoke<string>("get_file_thumbnail", { path, size: maxSize })
       .then((url) => {
-        previewCache.set(path, url);
+        previewCache.set(cacheKey, url);
         if (!cancelled) setPreview(url);
       })
       .catch(() => {
-        previewCache.set(path, null);
+        previewCache.set(cacheKey, null);
         if (!cancelled) setPreview(null);
       });
 
     return () => {
       cancelled = true;
     };
-  }, [entry?.path]);
+  }, [entry?.path, maxSize]);
 
   return preview;
 }

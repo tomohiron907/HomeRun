@@ -1,6 +1,7 @@
 import type { FileEntry } from "../types";
 import { cacheKeyFor } from "../hooks/useFileIcons";
 import { useFilePreview } from "../hooks/useFilePreview";
+import { useTextFileContent } from "../hooks/useTextFileContent";
 
 const FALLBACK_DIR = "📁";
 const FALLBACK_FILE = "📄";
@@ -9,6 +10,7 @@ interface Props {
   entry: FileEntry | null;
   className?: string;  // Controls width/flex of the panel; defaults to "w-64"
   icons?: Map<string, string>;  // OS icon cache from useFileIcons(); falls back to emoji while loading
+  isPreviewMode?: boolean;
 }
 
 function formatDate(timestamp: number): string {
@@ -28,15 +30,41 @@ function formatSize(bytes: number): string {
   return `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`;
 }
 
-export default function Preview({ entry, className, icons }: Props) {
-  // Always call the hook; returns null immediately for non-previewable entries
-  // (プレビュー非対象のエントリでも常にhookを呼ぶ — Hooksのルール遵守)
-  const previewUrl = useFilePreview(entry);
+export default function Preview({ entry, className, icons, isPreviewMode }: Props) {
+  // Always call the hook; returns null immediately for non-previewable entries.
+  // maxSize switches between 300 (narrow panel) and 1600 (expanded preview mode) —
+  // the cache key includes the size so different resolutions are stored independently.
+  // (キャッシュキーにサイズを含めるため解像度ごとに独立したキャッシュエントリが保持される)
+  const previewUrl = useFilePreview(entry, isPreviewMode ? 1600 : 300);
+  // Text content is only fetched when preview mode is active to avoid unnecessary reads
+  // (プレビューモード時のみ読み込んで不要なファイル読み込みを避ける)
+  const textContent = useTextFileContent(entry, isPreviewMode ?? false);
 
   if (!entry) {
     return (
       <div className={`${className ?? "w-64"} flex items-center justify-center text-zinc-600 text-sm border-l border-zinc-700/50`}>
         No selection
+      </div>
+    );
+  }
+
+  if (isPreviewMode) {
+    return (
+      <div className={`${className ?? "w-64"} border-l border-zinc-700/50 flex flex-col overflow-hidden`}>
+        {previewUrl ? (
+          <img src={previewUrl} alt="" aria-hidden className="flex-1 object-contain p-4 min-h-0" />
+        ) : textContent !== null ? (
+          <pre className="flex-1 overflow-auto p-4 text-xs text-zinc-300 font-mono whitespace-pre-wrap break-words min-h-0">
+            {textContent}
+          </pre>
+        ) : (
+          <div className="flex-1 flex items-center justify-center text-zinc-600 text-sm">
+            No preview available
+          </div>
+        )}
+        <div className="shrink-0 px-4 pb-3 pt-2 text-xs text-zinc-500 border-t border-zinc-700/50 truncate">
+          {entry.name}
+        </div>
       </div>
     );
   }

@@ -155,6 +155,9 @@ pub fn run() {
             commands::get_open_with_apps,
             commands::open_file_with_app,
             commands::pick_app_to_open_with,
+            commands::enter_preview_window,
+            commands::exit_preview_window,
+            commands::read_text_file,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

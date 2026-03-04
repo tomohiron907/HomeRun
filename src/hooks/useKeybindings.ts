@@ -35,6 +35,8 @@ interface KeybindingOptions {
   onCreateFile: () => void;
   isNewItemOpen: boolean;
   onCopyPath: () => void;
+  onTogglePreviewMode: () => void;
+  isPreviewMode: boolean;
 }
 
 // Parse a keybinding string like "cmd+j" or "ctrl+shift+k" into its modifiers and key.
@@ -87,6 +89,8 @@ export function useKeybindings({
   onCreateFile,
   isNewItemOpen,
   onCopyPath,
+  onTogglePreviewMode,
+  isPreviewMode,
 }: KeybindingOptions) {
   // Track g-prefix state with a ref to avoid re-renders and stale closure issues
   // (useRefで管理することで再レンダリングなしかつ古いクロージャ問題を回避する)
@@ -283,6 +287,10 @@ export function useKeybindings({
       }
 
       switch (e.key) {
+        case " ":
+          e.preventDefault();
+          onTogglePreviewMode();
+          break;
         case "/":
           // `/` mirrors Vim's search command and opens the fuzzy finder
           // (Vimの検索コマンドと同じ `/` でファジーファインダーを開く)
@@ -323,6 +331,9 @@ export function useKeybindings({
           break;
         case "h":
           e.preventDefault();
+          // Exit preview mode first so the user returns to normal browsing state before navigating up
+          // (上移動前にプレビューモードを終了して通常ブラウジング状態に戻す)
+          if (isPreviewMode) onTogglePreviewMode();
           goUp();
           break;
         case "Enter":
@@ -330,10 +341,12 @@ export function useKeybindings({
           openSelected();
           break;
         case "Escape":
-          // Clear staging first when files are staged; hide window only when already empty
-          // (ステージングにファイルがある場合はまずクリア、空の場合のみウィンドウを閉じる)
+          // Exit preview mode first; only fall through to clipboard/hide when already in normal mode
+          // (まずプレビューモードを終了し、通常モード時のみクリップボードクリアやウィンドウ非表示に進む)
           e.preventDefault();
-          if (clipboardCount > 0) {
+          if (isPreviewMode) {
+            onTogglePreviewMode();
+          } else if (clipboardCount > 0) {
             clearClipboard();
           } else {
             invoke("hide_window");
@@ -378,5 +391,7 @@ export function useKeybindings({
     onCreateFile,
     isNewItemOpen,
     onCopyPath,
+    onTogglePreviewMode,
+    isPreviewMode,
   ]);
 }

@@ -57,6 +57,23 @@ function App() {
   const historyPopup = useHistoryPopup();
   const contextMenu = useContextMenu();
 
+  const [isPreviewMode, setIsPreviewMode] = useState(false);
+
+  const togglePreviewMode = useCallback(async () => {
+    if (isPreviewMode) {
+      setIsPreviewMode(false);
+      await invoke("exit_preview_window");
+    } else {
+      const entry = entries[selectedIndex];
+      // Only enter preview mode for files — directories don't have a useful inline preview
+      // (ディレクトリには意味のあるインラインプレビューがないためファイルのみ対象にする)
+      if (entry && !entry.is_dir) {
+        setIsPreviewMode(true);
+        await invoke("enter_preview_window");
+      }
+    }
+  }, [isPreviewMode, entries, selectedIndex]);
+
   const [pendingRename, setPendingRename] = useState<typeof entries[0] | null>(null);
   const [pendingNew, setPendingNew] = useState<"folder" | "file" | null>(null);
 
@@ -393,6 +410,8 @@ function App() {
     onCreateFolder: () => setPendingNew("folder"),
     onCreateFile: () => setPendingNew("file"),
     isNewItemOpen: pendingNew !== null,
+    onTogglePreviewMode: togglePreviewMode,
+    isPreviewMode,
   });
 
   // Focus the column view whenever the popup window is shown via the global shortcut,
@@ -419,21 +438,24 @@ function App() {
   return (
     <div className={`flex flex-col h-screen bg-zinc-900/5 text-zinc-100 font-mono select-none rounded-xl overflow-hidden border ${import.meta.env.DEV ? "border-2 border-blue-300" : "border-white/40"}`}>
       <div className="flex flex-1 overflow-hidden">
-        {/* Parent directory column — keyboard inactive, click navigates into that directory */}
-        <ColumnView
-          flexClass="flex-[3]"
-          isActive={false}
-          entries={parentEntries}
-          selectedIndex={parentSelectedIndex}
-          onSelect={() => { }}
-          onNavigate={(entry) => { if (entry.is_dir) navigate(entry.path); }}
-          isLoading={false}
-          icons={icons}
-        />
+        {/* Hide parent column in preview mode to give maximum space to the large preview
+            (プレビューモードでは大きなプレビューに最大スペースを与えるため親カラムを非表示にする) */}
+        {!isPreviewMode && (
+          <ColumnView
+            flexClass="flex-[3]"
+            isActive={false}
+            entries={parentEntries}
+            selectedIndex={parentSelectedIndex}
+            onSelect={() => { }}
+            onNavigate={(entry) => { if (entry.is_dir) navigate(entry.path); }}
+            isLoading={false}
+            icons={icons}
+          />
+        )}
         {/* Active directory column */}
         <ColumnView
           ref={columnViewRef}
-          flexClass="flex-[4]"
+          flexClass={isPreviewMode ? "flex-[3]" : "flex-[4]"}
           entries={entries}
           selectedIndex={selectedIndex}
           onSelect={setSelectedIndex}
@@ -462,7 +484,12 @@ function App() {
           onNewItemConfirm={handleNewItemConfirm}
           onNewItemCancel={() => setPendingNew(null)}
         />
-        <Preview entry={selectedEntry} className="flex-[3]" icons={icons} />
+        <Preview
+          entry={selectedEntry}
+          className={isPreviewMode ? "flex-[7]" : "flex-[3]"}
+          icons={icons}
+          isPreviewMode={isPreviewMode}
+        />
       </div>
       {pendingDelete && (
         <ConfirmDialog
