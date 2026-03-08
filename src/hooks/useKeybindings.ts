@@ -380,13 +380,20 @@ export function useKeybindings({
             e.preventDefault();
             onTogglePreviewMode();
             break;
-          case "Escape":
-            // Exit grid mode first; fall through to clipboard/hide only in normal mode
-            // (まずグリッドモードを終了し、通常モード時のみクリップボードクリアやウィンドウ非表示に進む)
-            e.preventDefault();
-            onToggleGridMode();
-            break;
         }
+
+        // Escape in grid mode follows the same cascade as normal mode — grid toggle is Tab-only
+        // (グリッドモード中のEscapeは通常モードと同じカスケードで動作する。グリッドトグルはTabのみ)
+        if (e.key === "Escape") {
+          e.preventDefault();
+          if (clipboardCount > 0) {
+            clearClipboard();
+          } else {
+            invoke("hide_window");
+          }
+          return;
+        }
+
         return;
       }
 
