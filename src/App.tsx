@@ -8,6 +8,7 @@ import ConfirmDialog from "./components/ConfirmDialog";
 import StagingArea from "./components/StagingArea";
 import FlyingClone from "./components/FlyingClone";
 import FuzzyFinder from "./components/FuzzyFinder";
+import InlineSearchBar from "./components/InlineSearchBar";
 import FavoritesPopup from "./components/FavoritesPopup";
 import HistoryPopup from "./components/HistoryPopup";
 import ContextMenu from "./components/ContextMenu";
@@ -18,6 +19,7 @@ import { useKeybindings } from "./hooks/useKeybindings";
 import { useFileIcons, cacheKeyFor } from "./hooks/useFileIcons";
 import { useFileOperations } from "./hooks/useFileOperations";
 import { useFuzzyFinder } from "./hooks/useFuzzyFinder";
+import { useInlineSearch } from "./hooks/useInlineSearch";
 import type { FuzzyResult } from "./hooks/useFuzzyFinder";
 import { useFavoritesPopup } from "./hooks/useFavoritesPopup";
 import type { FavoriteItem } from "./hooks/useFavoritesPopup";
@@ -58,6 +60,7 @@ function App() {
   } = useFileState();
 
   const fuzzyFinder = useFuzzyFinder(currentPath);
+  const inlineSearch = useInlineSearch(entries, selectedIndex, setSelectedIndex);
   const favoritesPopup = useFavoritesPopup();
   const historyPopup = useHistoryPopup();
   const contextMenu = useContextMenu();
@@ -297,6 +300,16 @@ function App() {
     [clipboard]
   );
 
+  // Build a Set of matching paths only when inline search is active with a non-empty query
+  // (インライン検索中かつクエリがある場合のみMatchingPathのSetを作成しColumnViewに渡す)
+  const matchingPaths = useMemo(
+    () =>
+      inlineSearch.isOpen && inlineSearch.query.length > 0
+        ? new Set(inlineSearch.matchingIndices.map((i) => entries[i]?.path).filter(Boolean) as string[])
+        : null,
+    [inlineSearch.isOpen, inlineSearch.query, inlineSearch.matchingIndices, entries]
+  );
+
   // Named callbacks shared by keybindings and the context menu so the logic lives in one place
   // (キーバインドとコンテキストメニューの両方から呼ばれるため名前付きコールバックに抽出する)
   const handleCopySelected = useCallback(() => {
@@ -422,6 +435,8 @@ function App() {
     skipPaths: cutPaths,
     onOpenFuzzyFinder: fuzzyFinder.open,
     isFuzzyFinderOpen: fuzzyFinder.isOpen,
+    onOpenInlineSearch: inlineSearch.open,
+    isInlineSearchOpen: inlineSearch.isOpen,
     onOpenFavoritesPopup: favoritesPopup.open,
     isFavoritesPopupOpen: favoritesPopup.isOpen,
     onOpenHistoryPopup: historyPopup.open,
@@ -515,6 +530,7 @@ function App() {
             onNewItemConfirm={handleNewItemConfirm}
             onNewItemCancel={() => setPendingNew(null)}
             onColumnCountChange={setGridColumnCount}
+            matchingPaths={matchingPaths}
           />
         ) : (
           <>
@@ -549,6 +565,7 @@ function App() {
               newItemInsertAfterIndex={pendingNew !== null ? selectedIndex : null}
               onNewItemConfirm={handleNewItemConfirm}
               onNewItemCancel={() => setPendingNew(null)}
+              matchingPaths={matchingPaths}
             />
             <Preview
               entry={selectedEntry}
@@ -584,6 +601,17 @@ function App() {
         lastAction={lastAction}
       />
       <FlyingClone items={flyingItems} onComplete={removeFlyingItem} />
+      {inlineSearch.isOpen && (
+        <InlineSearchBar
+          query={inlineSearch.query}
+          matchCount={inlineSearch.matchingIndices.length}
+          currentMatchPosition={inlineSearch.currentMatchPosition}
+          onQueryChange={inlineSearch.setQuery}
+          onNavigateNext={inlineSearch.navigateNext}
+          onNavigatePrev={inlineSearch.navigatePrev}
+          onClose={inlineSearch.close}
+        />
+      )}
       <FuzzyFinder
         isOpen={fuzzyFinder.isOpen}
         query={fuzzyFinder.query}

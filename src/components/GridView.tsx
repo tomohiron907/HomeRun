@@ -36,6 +36,7 @@ interface Props {
   // Notify parent of column count changes so keybinding navigation stays accurate
   // (列数変化を親に通知してキーバインドのグリッドナビゲーションを正確に保つ)
   onColumnCountChange?: (count: number) => void;
+  matchingPaths?: Set<string> | null;  // When non-null, non-matching items are dimmed (inline search)
 }
 
 const GridView = forwardRef<HTMLDivElement, Props>(function GridView({
@@ -58,6 +59,7 @@ const GridView = forwardRef<HTMLDivElement, Props>(function GridView({
   onNewItemConfirm,
   onNewItemCancel,
   onColumnCountChange,
+  matchingPaths,
 }, ref) {
   // Fetch thumbnails for image/PDF entries so the grid shows visual previews
   // (画像・PDFエントリのサムネイルを取得してグリッドに視覚的なプレビューを表示する)
@@ -217,6 +219,9 @@ const GridView = forwardRef<HTMLDivElement, Props>(function GridView({
         const isSelected = index === selectedIndex && !newItemType;
         const isCut = cutPaths?.has(entry.path) ?? false;
         const isCutHidden = isCut && collapsedPaths.has(entry.path);
+        // Dim non-matching items during inline search so matches stand out relatively
+        // (インライン検索中、非マッチアイテムをdimして相対的にマッチを目立たせる)
+        const isDimmed = matchingPaths != null && !matchingPaths.has(entry.path) && !isSelected;
 
         let animClass = "";
         if (animatingPath === entry.path) {
@@ -245,6 +250,7 @@ const GridView = forwardRef<HTMLDivElement, Props>(function GridView({
                 ${draggingIndex === index ? "opacity-40" : ""}
                 ${isSelected ? "bg-blue-600/80 text-white" : "hover:bg-zinc-800/40"}
                 ${isCut ? "opacity-30" : ""}
+                ${isDimmed ? "opacity-30 pointer-events-none" : ""}
                 ${animClass}`}
               style={isCutHidden ? { display: "none" } : undefined}
             >

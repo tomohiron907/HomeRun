@@ -1,0 +1,127 @@
+import { useEffect, useRef } from "react";
+
+interface InlineSearchBarProps {
+  query: string;
+  matchCount: number;
+  currentMatchPosition: number;
+  onQueryChange: (q: string) => void;
+  onNavigateNext: () => void;
+  onNavigatePrev: () => void;
+  onClose: () => void;
+}
+
+export default function InlineSearchBar({
+  query,
+  matchCount,
+  currentMatchPosition,
+  onQueryChange,
+  onNavigateNext,
+  onNavigatePrev,
+  onClose,
+}: InlineSearchBarProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  // requestAnimationFrame avoids a browser bug where focus called synchronously
+  // during render has no effect because the element isn't composited yet
+  // (描画前にフォーカスを呼ぶとブラウザバグで効かないためrAFで遅延させる)
+  useEffect(() => {
+    requestAnimationFrame(() => inputRef.current?.focus());
+  }, []);
+
+  // Capture navigation keys before they reach the global keybinding handler
+  // (グローバルキーバインドハンドラより先にナビゲーションキーをキャプチャする)
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      switch (e.key) {
+        case "Escape":
+          e.preventDefault();
+          e.stopPropagation();
+          onClose();
+          break;
+        case "Enter":
+          e.preventDefault();
+          e.stopPropagation();
+          if (e.shiftKey) {
+            onNavigatePrev();
+          } else {
+            onNavigateNext();
+          }
+          break;
+        case "f":
+          // Swallow Cmd+F so a second press doesn't re-open or conflict
+          // (Cmd+Fの二重起動や競合を防ぐため飲み込む)
+          if (e.metaKey) {
+            e.preventDefault();
+            e.stopPropagation();
+          }
+          break;
+      }
+    }
+
+    document.addEventListener("keydown", handleKeyDown, { capture: true });
+    return () => document.removeEventListener("keydown", handleKeyDown, { capture: true });
+  }, [onClose, onNavigateNext, onNavigatePrev]);
+
+  const positionLabel =
+    matchCount === 0
+      ? query.length > 0 ? "0/0" : ""
+      : `${currentMatchPosition === -1 ? 1 : currentMatchPosition + 1}/${matchCount}`;
+
+  return (
+    <div
+      className="fixed top-2 right-2 z-[50] w-64 bg-zinc-900/95 border border-zinc-700 rounded-lg shadow-xl animate-finder-appear"
+    >
+      <div className="flex items-center gap-2 px-3 py-1.5">
+        {/* Search icon */}
+        <svg
+          className="w-3.5 h-3.5 text-zinc-400 shrink-0"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={2}
+            d="M21 21l-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z"
+          />
+        </svg>
+
+        <input
+          ref={inputRef}
+          type="text"
+          value={query}
+          onChange={(e) => onQueryChange(e.target.value)}
+          placeholder="Filter in folder…"
+          className="flex-1 bg-transparent text-zinc-100 placeholder-zinc-500 text-xs outline-none min-w-0"
+          spellCheck={false}
+        />
+
+        {/* Match position badge */}
+        {positionLabel && (
+          <span className="text-xs text-zinc-500 shrink-0 tabular-nums">{positionLabel}</span>
+        )}
+
+        {/* Navigation arrows */}
+        <div className="flex gap-0.5 shrink-0">
+          <button
+            className="text-zinc-500 hover:text-zinc-300 text-xs px-0.5"
+            onMouseDown={(e) => { e.preventDefault(); onNavigatePrev(); }}
+            tabIndex={-1}
+            title="Previous match (Shift+Enter)"
+          >
+            ↑
+          </button>
+          <button
+            className="text-zinc-500 hover:text-zinc-300 text-xs px-0.5"
+            onMouseDown={(e) => { e.preventDefault(); onNavigateNext(); }}
+            tabIndex={-1}
+            title="Next match (Enter)"
+          >
+            ↓
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

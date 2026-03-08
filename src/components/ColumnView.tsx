@@ -32,6 +32,7 @@ interface Props {
   newItemType?: "folder" | "file" | null;
   onNewItemConfirm?: (name: string) => Promise<void>;
   onNewItemCancel?: () => void;
+  matchingPaths?: Set<string> | null;  // When non-null, non-matching rows are dimmed (inline search)
 }
 
 function formatSize(bytes: number): string {
@@ -61,6 +62,7 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
   newItemType,
   onNewItemConfirm,
   onNewItemCancel,
+  matchingPaths,
 }, ref) {
   const selectedRef = useRef<HTMLDivElement>(null);
   const prevEntriesRef = useRef(entries);
@@ -204,6 +206,10 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
           ? "bg-blue-600/80 text-white"
           : "bg-zinc-700/60 text-zinc-300";
 
+        // Dim non-matching rows during inline search so matches stand out relatively
+        // (インライン検索中、非マッチ行をdimして相対的にマッチ行を目立たせる)
+        const isDimmed = matchingPaths != null && !matchingPaths.has(entry.path) && !isSelected;
+
         // Determine animation class based on the current staging action
         // (ステージング操作に応じたアニメーションクラスを決定する)
         let animClass = "";
@@ -224,7 +230,7 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
               className={`flex items-center px-3 gap-2 text-sm cursor-pointer ${draggingIndex === index ? "opacity-40" : ""} ${isSelected
                 ? selectedBg
                 : "text-zinc-300 hover:bg-zinc-800/40"
-                } ${animClass} ${isCutHidden ? "" : "py-1"}`}
+                } ${animClass} ${isCutHidden ? "" : "py-1"} ${isDimmed ? "opacity-30 pointer-events-none" : ""}`}
               style={isCutHidden ? { height: 0, opacity: 0, padding: 0, overflow: "hidden", transition: "height 0.3s, opacity 0.3s, padding 0.3s" } : undefined}
               onClick={() => onSelect(index)}
               onDoubleClick={() => onNavigate(entry)}

@@ -21,6 +21,8 @@ interface KeybindingOptions {
   skipPaths?: Set<string>;  // Paths to skip during j/k navigation (e.g. cut entries)
   onOpenFuzzyFinder: () => void;
   isFuzzyFinderOpen: boolean;
+  onOpenInlineSearch: () => void;
+  isInlineSearchOpen: boolean;
   onOpenFavoritesPopup: () => void;
   isFavoritesPopupOpen: boolean;
   onOpenHistoryPopup: () => void;
@@ -82,6 +84,8 @@ export function useKeybindings({
   skipPaths,
   onOpenFuzzyFinder,
   isFuzzyFinderOpen,
+  onOpenInlineSearch,
+  isInlineSearchOpen,
   onOpenFavoritesPopup,
   isFavoritesPopupOpen,
   onOpenHistoryPopup,
@@ -118,6 +122,10 @@ export function useKeybindings({
       // (ファジーファインダーが開いている間はナビゲーションをすべて無効にする)
       if (isFuzzyFinderOpen) return;
 
+      // All navigation is disabled while inline search has focus (its own handler takes over)
+      // (インライン検索が開いている間は自身のハンドラに委ねてここでは何もしない)
+      if (isInlineSearchOpen) return;
+
       // All navigation is disabled while the favorites popup has focus
       // (お気に入りポップアップが開いている間はナビゲーションをすべて無効にする)
       if (isFavoritesPopupOpen) return;
@@ -142,9 +150,15 @@ export function useKeybindings({
       // (Open Withメニューが開いている間は自身のハンドラに委ねてここでは何もしない)
       if (isOpenWithOpen) return;
 
-      // Cmd+F opens the fuzzy finder (standard find shortcut that users expect)
-      // (標準的なfindショートカットなのでCmd+Fでファジーファインダーを開く)
-      if (e.metaKey && e.key === "f") {
+      // Cmd+F opens inline search (filter within the current directory)
+      // Cmd+Shift+F opens the global fuzzy finder (cross-directory search)
+      // (Cmd+Fはカレントディレクトリ内のインライン検索、Cmd+Shift+Fはグローバルなファジーファインダー)
+      if (e.metaKey && e.key === "f" && !e.shiftKey) {
+        e.preventDefault();
+        onOpenInlineSearch();
+        return;
+      }
+      if (e.metaKey && e.shiftKey && e.key === "F") {
         e.preventDefault();
         onOpenFuzzyFinder();
         return;
@@ -403,10 +417,10 @@ export function useKeybindings({
           onTogglePreviewMode();
           break;
         case "/":
-          // `/` mirrors Vim's search command and opens the fuzzy finder
-          // (Vimの検索コマンドと同じ `/` でファジーファインダーを開く)
+          // `/` mirrors Vim's search command and opens inline search for the current directory
+          // (Vimの検索コマンドと同じ `/` でカレントディレクトリのインライン検索を開く)
           e.preventDefault();
-          onOpenFuzzyFinder();
+          onOpenInlineSearch();
           break;
         case "g":
           // Enter g-prefix mode; auto-cancel after 1 s to prevent stuck state
@@ -496,6 +510,8 @@ export function useKeybindings({
     skipPaths,
     onOpenFuzzyFinder,
     isFuzzyFinderOpen,
+    onOpenInlineSearch,
+    isInlineSearchOpen,
     onOpenFavoritesPopup,
     isFavoritesPopupOpen,
     onOpenHistoryPopup,
