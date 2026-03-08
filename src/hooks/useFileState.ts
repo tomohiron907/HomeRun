@@ -78,12 +78,12 @@ export function useFileState() {
   }, [loadDir]);
 
   const navigate = useCallback(
-    (path: string) => {
+    (path: string, focusName?: string) => {
       // Fire-and-forget: frecency recording must not block navigation
       // (frecency記録でナビゲーションをブロックしないようfire-and-forgetで呼ぶ)
       recordAccess(path);
       setCurrentPath(path);
-      void loadDir(path);
+      void loadDir(path, focusName);
     },
     [loadDir]
   );

@@ -523,7 +523,7 @@ function App() {
               historyPopup.push(currentPath);
               await invoke("rename_file", { path: pendingRename!.path, newName });
               setPendingRename(null);
-              reload();
+              navigate(currentPath, newName);
             }}
             onRenameCancel={() => setPendingRename(null)}
             onItemContextMenu={(_entry, x, y) => openContextMenuAtCursor(x, y)}
@@ -559,7 +559,7 @@ function App() {
                 historyPopup.push(currentPath);
                 await invoke("rename_file", { path: pendingRename!.path, newName });
                 setPendingRename(null);
-                reload();
+                navigate(currentPath, newName);
               }}
               onRenameCancel={() => setPendingRename(null)}
               onItemContextMenu={(_entry, x, y) => openContextMenuAtCursor(x, y)}
