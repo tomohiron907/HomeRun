@@ -39,6 +39,9 @@ interface OperationKeybindings {
 
 function App() {
   const columnViewRef = useRef<HTMLDivElement>(null);
+  // Remember whether the user entered preview mode from grid mode so we can restore it on exit
+  // (プレビューモード終了時にグリッドモードに戻すため、グリッドモードから入ったかを記憶する)
+  const previewEnteredFromGridRef = useRef(false);
 
   const {
     currentPath,
@@ -67,6 +70,12 @@ function App() {
     if (isPreviewMode) {
       setIsPreviewMode(false);
       await invoke("exit_preview_window");
+      // Restore grid mode if we entered preview from it
+      // (グリッドモードから入ってきた場合はプレビュー終了時にグリッドモードに戻す)
+      if (previewEnteredFromGridRef.current) {
+        previewEnteredFromGridRef.current = false;
+        setIsGridMode(true);
+      }
     } else {
       const entry = entries[selectedIndex];
       // Only enter preview mode for files — directories don't have a useful inline preview
@@ -75,6 +84,7 @@ function App() {
         // Exit grid mode first so the normal column+preview layout renders correctly.
         // Grid mode no longer resizes the window, so enter_preview_window handles the resize.
         // (グリッドモードはウィンドウをリサイズしないため、enter_preview_windowがリサイズを担う)
+        previewEnteredFromGridRef.current = isGridMode;
         if (isGridMode) setIsGridMode(false);
         setIsPreviewMode(true);
         await invoke("enter_preview_window");

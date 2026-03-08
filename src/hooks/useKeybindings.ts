@@ -203,9 +203,9 @@ export function useKeybindings({
         return;
       }
 
-      // Grid mode toggle — checked before hjkl so Shift+Space doesn't fall through to Space handling
-      // (hjkl処理より先にグリッドモードトグルをチェックし、Shift+SpaceがSpaceにフォールスルーしないようにする)
-      if (matchesKeybinding(e, operationBindings.grid_mode_toggle)) {
+      // Grid mode toggle is disabled while in preview mode — Space is the sole exit key there
+      // (プレビューモード中はグリッドトグルを無効化し、SpaceのみでQuick Lookを抜けられるようにする)
+      if (!isPreviewMode && matchesKeybinding(e, operationBindings.grid_mode_toggle)) {
         e.preventDefault();
         onToggleGridMode();
         return;
@@ -346,6 +346,16 @@ export function useKeybindings({
             if (prev >= 0) setSelectedIndex(prev);
             break;
           }
+          case "g":
+            // Enter g-prefix mode for jump shortcuts — same behaviour as normal mode
+            // (ジャンプショートカット用のgプレフィックスモードに入る — 通常モードと同じ)
+            e.preventDefault();
+            gPendingRef.current = true;
+            gTimerRef.current = setTimeout(() => {
+              gPendingRef.current = false;
+              gTimerRef.current = null;
+            }, 1000);
+            break;
           case "H":
           case "ArrowLeft":
             // Parent directory navigation — same as normal mode's h
