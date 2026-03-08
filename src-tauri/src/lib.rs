@@ -160,6 +160,7 @@ pub fn run() {
             commands::enter_grid_window,
             commands::exit_grid_window,
             commands::read_text_file,
+            commands::open_in_terminal,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

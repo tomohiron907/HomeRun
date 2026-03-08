@@ -11,7 +11,7 @@ interface KeybindingOptions {
   openSelected: () => void;
   jumpTargets: Record<string, string>;
   jumpToDirectory: (path: string) => void;
-  operationBindings: { delete: string; copy: string; cut: string; paste: string; quick_look: string; rename: string; favorites: string; context_menu: string; new_folder: string; new_file: string; history: string; copy_path: string; grid_mode_toggle: string; fuzzy_finder: string; inline_search: string };
+  operationBindings: { delete: string; copy: string; cut: string; paste: string; quick_look: string; rename: string; favorites: string; context_menu: string; new_folder: string; new_file: string; history: string; copy_path: string; grid_mode_toggle: string; fuzzy_finder: string; inline_search: string; open_in_terminal: string };
   copySelected: () => void;
   cutSelected: () => void;
   deleteSelected: () => void;
@@ -37,6 +37,7 @@ interface KeybindingOptions {
   onCreateFile: () => void;
   isNewItemOpen: boolean;
   onCopyPath: () => void;
+  onOpenInTerminal: () => void;
   onTogglePreviewMode: () => void;
   isPreviewMode: boolean;
   isGridMode: boolean;
@@ -100,6 +101,7 @@ export function useKeybindings({
   onCreateFile,
   isNewItemOpen,
   onCopyPath,
+  onOpenInTerminal,
   onTogglePreviewMode,
   isPreviewMode,
   isGridMode,
@@ -204,6 +206,14 @@ export function useKeybindings({
       if (matchesKeybinding(e, operationBindings.copy_path)) {
         e.preventDefault();
         onCopyPath();
+        return;
+      }
+
+      // Config-driven keybinding to open the focused directory (or file's parent) in a terminal (default: Cmd+T)
+      // (設定可能なキーでターミナルを開く、デフォルトはCmd+T)
+      if (matchesKeybinding(e, operationBindings.open_in_terminal)) {
+        e.preventDefault();
+        onOpenInTerminal();
         return;
       }
 
@@ -472,6 +482,7 @@ export function useKeybindings({
     onCreateFile,
     isNewItemOpen,
     onCopyPath,
+    onOpenInTerminal,
     onTogglePreviewMode,
     isPreviewMode,
     isGridMode,

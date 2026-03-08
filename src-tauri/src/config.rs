@@ -44,6 +44,7 @@ pub struct OperationKeybindings {
     pub grid_mode_toggle: String,
     pub fuzzy_finder: String,
     pub inline_search: String,
+    pub open_in_terminal: String,
 }
 
 impl Default for OperationKeybindings {
@@ -64,6 +65,7 @@ impl Default for OperationKeybindings {
             grid_mode_toggle: "tab".to_string(),
             fuzzy_finder: "cmd+shift+f".to_string(),
             inline_search: "cmd+f".to_string(),
+            open_in_terminal: "cmd+t".to_string(),
         }
     }
 }
@@ -114,6 +116,8 @@ struct RawAppConfig {
     fuzzy_finder: RawFuzzyFinderConfig,
     #[serde(default)]
     favorites: RawFavoritesConfig,
+    #[serde(default)]
+    terminal: RawTerminalConfig,
 }
 
 #[derive(Debug, Deserialize, Default)]
@@ -135,6 +139,18 @@ pub struct FuzzyFinderConfig {
 #[derive(Debug, Deserialize, Default)]
 struct RawFavoritesConfig {
     directories: Option<Vec<String>>,
+}
+
+#[derive(Debug, Deserialize, Default)]
+struct RawTerminalConfig {
+    app: Option<String>,
+}
+
+/// Fully-resolved terminal configuration; callers never need to deal with
+/// missing values after construction (解決済みのターミナル設定でOption処理不要)
+#[derive(Debug, Clone)]
+pub struct TerminalConfig {
+    pub app: String,
 }
 
 /// Fully-resolved favorites configuration; callers never need to deal with
@@ -161,6 +177,7 @@ struct RawKeybindingsConfig {
     grid_mode_toggle: Option<String>,
     fuzzy_finder: Option<String>,
     inline_search: Option<String>,
+    open_in_terminal: Option<String>,
 }
 
 // ── AppConfig (public) ────────────────────────────────────────────────────────
@@ -174,6 +191,7 @@ pub struct AppConfig {
     pub operation_keybindings: OperationKeybindings,
     pub fuzzy_finder: FuzzyFinderConfig,
     pub favorites: FavoritesConfig,
+    pub terminal: TerminalConfig,
 }
 
 impl AppConfig {
@@ -230,6 +248,7 @@ pub fn load_or_init() -> AppConfig {
                 operation_keybindings: OperationKeybindings::default(),
                 fuzzy_finder: default_fuzzy_finder_config(),
                 favorites: default_favorites_config(),
+                terminal: resolve_terminal_config(RawTerminalConfig::default()),
             }
         }
     }
@@ -270,10 +289,12 @@ fn build_app_config(raw: RawAppConfig) -> AppConfig {
         grid_mode_toggle: raw.keybindings.grid_mode_toggle.unwrap_or(defaults_kb.grid_mode_toggle),
         fuzzy_finder: raw.keybindings.fuzzy_finder.unwrap_or(defaults_kb.fuzzy_finder),
         inline_search: raw.keybindings.inline_search.unwrap_or(defaults_kb.inline_search),
+        open_in_terminal: raw.keybindings.open_in_terminal.unwrap_or(defaults_kb.open_in_terminal),
     };
 
     let fuzzy_finder = resolve_fuzzy_finder_config(raw.fuzzy_finder);
     let favorites = resolve_favorites_config(raw.favorites);
+    let terminal = resolve_terminal_config(raw.terminal);
 
     // Expand `~` in jump target values so users can write "~/Documents" in the config
     // (ジャンプ先パスで ~ 記法を使えるよう $HOME に展開する)
@@ -290,6 +311,13 @@ fn build_app_config(raw: RawAppConfig) -> AppConfig {
         operation_keybindings,
         fuzzy_finder,
         favorites,
+        terminal,
+    }
+}
+
+fn resolve_terminal_config(raw: RawTerminalConfig) -> TerminalConfig {
+    TerminalConfig {
+        app: raw.app.unwrap_or_else(|| "Terminal".to_string()),
     }
 }
 

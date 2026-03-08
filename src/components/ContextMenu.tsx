@@ -9,6 +9,7 @@ interface OperationBindings {
   copy_path: string;
   new_folder: string;
   new_file: string;
+  open_in_terminal: string;
 }
 
 interface ContextMenuProps {
@@ -23,6 +24,7 @@ interface ContextMenuProps {
   onRename: () => void;
   onCopy: () => void;
   onCopyPath: () => void;
+  onOpenInTerminal: () => void;
   onPaste: () => void;
   onNewFolder: () => void;
   onNewFile: () => void;
@@ -81,6 +83,7 @@ export default function ContextMenu({
   onRename,
   onCopy,
   onCopyPath,
+  onOpenInTerminal,
   onPaste,
   onNewFolder,
   onNewFile,
@@ -108,6 +111,7 @@ export default function ContextMenu({
     { label: "Rename", hint: formatBinding(operationBindings.rename), action: onRename },
     { label: "Copy", hint: formatBinding(operationBindings.copy), action: onCopy },
     { label: "Copy Path", hint: formatBinding(operationBindings.copy_path), action: onCopyPath },
+    { label: "Open in Terminal", hint: formatBinding(operationBindings.open_in_terminal), action: onOpenInTerminal },
     ...(hasPaste ? [{ label: "Paste", hint: formatBinding(operationBindings.paste), action: onPaste }] : []),
     { label: "New Folder", hint: formatBinding(operationBindings.new_folder), action: onNewFolder },
     { label: "New File", hint: formatBinding(operationBindings.new_file), action: onNewFile },
@@ -179,7 +183,7 @@ export default function ContextMenu({
     return () => document.removeEventListener("keydown", handleKeyDown, { capture: true });
   // items array changes when hasPaste changes, so include hasPaste in deps
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, isOpenWithOpen, selectedIndex, onClose, hasPaste, onOpen, onOpenWith, onRename, onCopy, onCopyPath, onPaste, onNewFolder, onNewFile, onTrash]);
+  }, [isOpen, isOpenWithOpen, selectedIndex, onClose, hasPaste, onOpen, onOpenWith, onRename, onCopy, onCopyPath, onOpenInTerminal, onPaste, onNewFolder, onNewFile, onTrash]);
 
   if (!isOpen || !position) return null;
 

@@ -24,6 +24,7 @@ pub struct OperationKeybindingsDto {
     pub grid_mode_toggle: String,
     pub fuzzy_finder: String,
     pub inline_search: String,
+    pub open_in_terminal: String,
 }
 
 #[tauri::command]
@@ -197,7 +198,58 @@ pub fn get_operation_keybindings() -> OperationKeybindingsDto {
         grid_mode_toggle: kb.grid_mode_toggle,
         fuzzy_finder: kb.fuzzy_finder,
         inline_search: kb.inline_search,
+        open_in_terminal: kb.open_in_terminal,
     }
+}
+
+// Reload config so terminal app changes take effect without restart
+// (アプリ再起動なしでターミナルアプリ変更を反映するため毎回設定を読み込む)
+#[tauri::command]
+pub async fn open_in_terminal(path: String) -> Result<(), String> {
+    let app_name = crate::config::load_or_init().terminal.app;
+    tokio::task::spawn_blocking(move || {
+        // iTerm2 does not honour the path argument passed via `open -a`;
+        // AppleScript is the only reliable way to open a new window at a specific directory.
+        // `quoted form of` delegates shell-escaping to AppleScript so paths with spaces work correctly.
+        // (iTerm2はopen -aのパス引数をカレントディレクトリとして解釈しないためAppleScriptを使う。
+        //  quoted form ofでシェルエスケープをAppleScriptに委ねてスペース入りパスに対応する)
+        let normalized = app_name.to_lowercase();
+        if normalized == "iterm" || normalized == "iterm2" {
+            // Escape any `"` in the path so it's safe inside the AppleScript string literal
+            // (パス中の " をエスケープしてAppleScript文字列リテラル内で安全に使えるようにする)
+            let escaped_path = path.replace('"', "\\\"");
+            let script = format!(
+                r#"tell application "iTerm"
+    activate
+    set newWindow to (create window with default profile)
+    tell current session of newWindow
+        write text "cd " & quoted form of "{escaped_path}"
+    end tell
+end tell"#
+            );
+            let out = std::process::Command::new("osascript")
+                .args(["-e", &script])
+                .output()
+                .map_err(|e| e.to_string())?;
+            if out.status.success() {
+                Ok(())
+            } else {
+                Err(String::from_utf8_lossy(&out.stderr).trim().to_string())
+            }
+        } else {
+            let out = std::process::Command::new("open")
+                .args(["-a", &app_name, &path])
+                .output()
+                .map_err(|e| e.to_string())?;
+            if out.status.success() {
+                Ok(())
+            } else {
+                Err(String::from_utf8_lossy(&out.stderr).trim().to_string())
+            }
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 // Use trash crate for safe deletion — sends to OS recycle bin instead of permanent removal
