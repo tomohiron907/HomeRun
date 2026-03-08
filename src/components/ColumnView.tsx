@@ -303,6 +303,10 @@ function RenameInput({ initialName, isDir, onConfirm, onCancel }: {
   const [value, setValue] = useState(initialName);
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  // Track IME composition state manually because on macOS/WebKit, compositionend
+  // fires BEFORE keydown, so e.nativeEvent.isComposing is already false by the time we check it.
+  // (macOSではcompositionendがkeydownより先に発火するため、rAFで遅延させて確定Enterを無視する)
+  const isComposingRef = useRef(false);
 
   // Select basename only on mount, leaving the extension unselected — mirrors Finder behaviour
   // (マウント時にベース名のみ選択し拡張子を非選択にする — Finderと同じ挙動)
@@ -335,10 +339,13 @@ function RenameInput({ initialName, isDir, onConfirm, onCancel }: {
         className={`bg-transparent outline-none border-b text-sm min-w-0 caret-white ${error ? "border-red-400" : "border-blue-400"}`}
         value={value}
         onChange={(e) => { setValue(e.target.value); setError(null); }}
+        onCompositionStart={() => { isComposingRef.current = true; }}
+        onCompositionEnd={() => { requestAnimationFrame(() => { isComposingRef.current = false; }); }}
         onKeyDown={(e) => {
           // Prevent global navigation from intercepting editing keys
           // (編集中のキーがグローバルナビゲーションに横取りされないよう伝播を止める)
           e.stopPropagation();
+          if (isComposingRef.current) return;
           if (e.key === "Enter") {
             e.preventDefault();
             commit();

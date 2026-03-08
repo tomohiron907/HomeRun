@@ -28,6 +28,11 @@ export default function FuzzyFinder({
 }: FuzzyFinderProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const selectedRef = useRef<HTMLDivElement>(null);
+  // Track IME composition state manually because on macOS/WebKit, compositionend
+  // fires BEFORE keydown, so e.isComposing is already false by the time we check it.
+  // Deferring the flag clear with rAF ensures the Enter that ends composition is ignored.
+  // (macOSではcompositionendがkeydownより先に発火するため、rAFで遅延させて確定Enterを無視する)
+  const isComposingRef = useRef(false);
 
   // requestAnimationFrame avoids a browser bug where focus called synchronously
   // during render has no effect because the element isn't composited yet
@@ -49,7 +54,13 @@ export default function FuzzyFinder({
   useEffect(() => {
     if (!isOpen) return;
 
+    function handleCompositionStart() { isComposingRef.current = true; }
+    function handleCompositionEnd() {
+      requestAnimationFrame(() => { isComposingRef.current = false; });
+    }
+
     function handleKeyDown(e: KeyboardEvent) {
+      if (isComposingRef.current) return;
       switch (e.key) {
         case "Escape":
           e.preventDefault();
@@ -82,8 +93,15 @@ export default function FuzzyFinder({
       }
     }
 
+    const el = inputRef.current;
+    el?.addEventListener("compositionstart", handleCompositionStart);
+    el?.addEventListener("compositionend", handleCompositionEnd);
     document.addEventListener("keydown", handleKeyDown, { capture: true });
-    return () => document.removeEventListener("keydown", handleKeyDown, { capture: true });
+    return () => {
+      el?.removeEventListener("compositionstart", handleCompositionStart);
+      el?.removeEventListener("compositionend", handleCompositionEnd);
+      document.removeEventListener("keydown", handleKeyDown, { capture: true });
+    };
   }, [isOpen, results, selectedIndex, onClose, onConfirm, onMoveUp, onMoveDown]);
 
   if (!isOpen) return null;

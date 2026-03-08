@@ -20,6 +20,10 @@ export default function InlineSearchBar({
   onClose,
 }: InlineSearchBarProps) {
   const inputRef = useRef<HTMLInputElement>(null);
+  // Track IME composition state manually because on macOS/WebKit, compositionend
+  // fires BEFORE keydown, so e.isComposing is already false by the time we check it.
+  // (macOSではcompositionendがkeydownより先に発火するため、rAFで遅延させて確定Enterを無視する)
+  const isComposingRef = useRef(false);
 
   // requestAnimationFrame avoids a browser bug where focus called synchronously
   // during render has no effect because the element isn't composited yet
@@ -31,7 +35,13 @@ export default function InlineSearchBar({
   // Capture navigation keys before they reach the global keybinding handler
   // (グローバルキーバインドハンドラより先にナビゲーションキーをキャプチャする)
   useEffect(() => {
+    function handleCompositionStart() { isComposingRef.current = true; }
+    function handleCompositionEnd() {
+      requestAnimationFrame(() => { isComposingRef.current = false; });
+    }
+
     function handleKeyDown(e: KeyboardEvent) {
+      if (isComposingRef.current) return;
       switch (e.key) {
         case "Escape":
           e.preventDefault();
@@ -59,8 +69,15 @@ export default function InlineSearchBar({
       }
     }
 
+    const el = inputRef.current;
+    el?.addEventListener("compositionstart", handleCompositionStart);
+    el?.addEventListener("compositionend", handleCompositionEnd);
     document.addEventListener("keydown", handleKeyDown, { capture: true });
-    return () => document.removeEventListener("keydown", handleKeyDown, { capture: true });
+    return () => {
+      el?.removeEventListener("compositionstart", handleCompositionStart);
+      el?.removeEventListener("compositionend", handleCompositionEnd);
+      document.removeEventListener("keydown", handleKeyDown, { capture: true });
+    };
   }, [onClose, onNavigateNext, onNavigatePrev]);
 
   const positionLabel =
