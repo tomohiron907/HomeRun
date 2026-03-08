@@ -655,6 +655,7 @@ function App() {
         onClose={contextMenu.close}
         hasPaste={clipboard.length > 0}
         isOpenWithOpen={openWithMenu.isOpen}
+        operationBindings={operationBindings}
         onOpen={() => {
           const entry = entries[selectedIndex];
           if (entry) {

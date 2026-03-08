@@ -1,11 +1,23 @@
 import { useEffect, useRef, useState } from "react";
 
+interface OperationBindings {
+  delete: string;
+  copy: string;
+  cut: string;
+  paste: string;
+  rename: string;
+  copy_path: string;
+  new_folder: string;
+  new_file: string;
+}
+
 interface ContextMenuProps {
   isOpen: boolean;
   position: { x: number; y: number } | null;
   onClose: () => void;
   hasPaste: boolean;
   isOpenWithOpen: boolean;
+  operationBindings: OperationBindings;
   onOpen: () => void;
   onOpenWith: () => void;
   onRename: () => void;
@@ -15,6 +27,38 @@ interface ContextMenuProps {
   onNewFolder: () => void;
   onNewFile: () => void;
   onTrash: () => void;
+}
+
+// Convert a config binding string to a Mac-style symbol hint shown in the menu.
+// Uses standard macOS glyph conventions so hints look native alongside Finder.
+// (macOS標準グリフで表示することでFinderと並べても違和感のないヒントにする)
+function formatBinding(binding: string): string {
+  const parts = binding.toLowerCase().split("+");
+  const key = parts[parts.length - 1];
+  const mods = parts.slice(0, -1);
+
+  const prefix = [
+    mods.includes("ctrl") ? "⌃" : "",
+    mods.includes("alt") || mods.includes("option") ? "⌥" : "",
+    mods.includes("shift") ? "⇧" : "",
+    mods.includes("cmd") || mods.includes("meta") ? "⌘" : "",
+  ].join("");
+
+  const keyGlyph: Record<string, string> = {
+    backspace: "⌫",
+    delete: "⌦",
+    space: "Space",
+    enter: "↩",
+    tab: "⇥",
+    escape: "⎋",
+    up: "↑",
+    down: "↓",
+    left: "←",
+    right: "→",
+  };
+
+  const glyph = keyGlyph[key] ?? key.toUpperCase();
+  return prefix + glyph;
 }
 
 // Approximate card dimensions used for viewport-edge clamping
@@ -31,6 +75,7 @@ export default function ContextMenu({
   onClose,
   hasPaste,
   isOpenWithOpen,
+  operationBindings,
   onOpen,
   onOpenWith,
   onRename,
@@ -56,18 +101,18 @@ export default function ContextMenu({
   // Build the item list dynamically so indices stay consistent regardless of hasPaste
   // (hasPasteに関わらずインデックスが一貫するよう動的にリストを構築する)
   const items: { label: string; hint: string; action: () => void; danger?: boolean; submenu?: boolean }[] = [
-    { label: "Open", hint: "Enter", action: onOpen },
+    { label: "Open", hint: "↩", action: onOpen },
     // submenu flag prevents this item from closing the menu — it opens a child card instead
     // (submenuフラグでこのアイテムが親メニューを閉じないようにする)
     { label: "Open With", hint: "▶", action: onOpenWith, submenu: true },
-    { label: "Rename", hint: "⌘R", action: onRename },
-    { label: "Copy", hint: "⌘C", action: onCopy },
-    { label: "Copy Path", hint: "⌘P", action: onCopyPath },
-    ...(hasPaste ? [{ label: "Paste", hint: "⌘V", action: onPaste }] : []),
-    { label: "New Folder", hint: "⌘⇧N", action: onNewFolder },
-    { label: "New File", hint: "⌘N", action: onNewFile },
+    { label: "Rename", hint: formatBinding(operationBindings.rename), action: onRename },
+    { label: "Copy", hint: formatBinding(operationBindings.copy), action: onCopy },
+    { label: "Copy Path", hint: formatBinding(operationBindings.copy_path), action: onCopyPath },
+    ...(hasPaste ? [{ label: "Paste", hint: formatBinding(operationBindings.paste), action: onPaste }] : []),
+    { label: "New Folder", hint: formatBinding(operationBindings.new_folder), action: onNewFolder },
+    { label: "New File", hint: formatBinding(operationBindings.new_file), action: onNewFile },
     // Move to Trash is styled separately (red) via the danger flag
-    { label: "Move to Trash", hint: "dd", action: onTrash, danger: true },
+    { label: "Move to Trash", hint: formatBinding(operationBindings.delete), action: onTrash, danger: true },
   ];
 
   // Separator appears between the last non-destructive item and Move to Trash
