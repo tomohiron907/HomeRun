@@ -243,7 +243,7 @@ const GridView = forwardRef<HTMLDivElement, Props>(function GridView({
               }}
               className={`flex flex-col items-center gap-1 p-2 rounded-lg cursor-pointer
                 ${draggingIndex === index ? "opacity-40" : ""}
-                ${isSelected ? "bg-blue-600/80 ring-2 ring-blue-400" : "hover:bg-zinc-800/40"}
+                ${isSelected ? "bg-blue-600/80 text-white" : "hover:bg-zinc-800/40"}
                 ${isCut ? "opacity-30" : ""}
                 ${animClass}`}
               style={isCutHidden ? { display: "none" } : undefined}
@@ -265,8 +265,7 @@ const GridView = forwardRef<HTMLDivElement, Props>(function GridView({
                   onCancel={() => onRenameCancel?.()}
                 />
               ) : (
-                <span className={`text-xs text-center line-clamp-2 break-all w-full
-                  ${isSelected ? "text-white" : "text-zinc-300"}`}>
+                <span className="text-xs text-center line-clamp-2 break-all w-full text-zinc-300">
                   {entry.name}
                 </span>
               )}
