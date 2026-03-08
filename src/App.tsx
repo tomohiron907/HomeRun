@@ -30,7 +30,11 @@ import { useContextMenu } from "./hooks/useContextMenu";
 interface OperationKeybindings {
   delete: string;
   copy: string;
+  cut: string;
   paste: string;
+  quick_look: string;
+  rename: string;
+  favorites: string;
   context_menu: string;
   new_folder: string;
   new_file: string;
@@ -156,7 +160,7 @@ function App() {
 
   const [jumpTargets, setJumpTargets] = useState<Record<string, string>>({});
   const [operationBindings, setOperationBindings] =
-    useState<OperationKeybindings>({ delete: "dd", copy: "yy", paste: "p", context_menu: "cmd+j", new_folder: "cmd+shift+n", new_file: "cmd+n", history: "cmd+y", copy_path: "cmd+p", grid_mode_toggle: "tab", fuzzy_finder: "cmd+shift+f", inline_search: "cmd+f" });
+    useState<OperationKeybindings>({ delete: "cmd+backspace", copy: "cmd+c", cut: "cmd+x", paste: "cmd+v", quick_look: "space", rename: "cmd+r", favorites: "cmd+g", context_menu: "cmd+j", new_folder: "cmd+shift+n", new_file: "cmd+n", history: "cmd+y", copy_path: "cmd+p", grid_mode_toggle: "tab", fuzzy_finder: "cmd+shift+f", inline_search: "cmd+f" });
 
   const {
     clipboard,

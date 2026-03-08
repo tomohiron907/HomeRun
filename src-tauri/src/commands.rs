@@ -11,7 +11,11 @@ use crate::macos_apps::AppInfo;
 pub struct OperationKeybindingsDto {
     pub delete: String,
     pub copy: String,
+    pub cut: String,
     pub paste: String,
+    pub quick_look: String,
+    pub rename: String,
+    pub favorites: String,
     pub context_menu: String,
     pub new_folder: String,
     pub new_file: String,
@@ -180,7 +184,11 @@ pub fn get_operation_keybindings() -> OperationKeybindingsDto {
     OperationKeybindingsDto {
         delete: kb.delete,
         copy: kb.copy,
+        cut: kb.cut,
         paste: kb.paste,
+        quick_look: kb.quick_look,
+        rename: kb.rename,
+        favorites: kb.favorites,
         context_menu: kb.context_menu,
         new_folder: kb.new_folder,
         new_file: kb.new_file,

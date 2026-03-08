@@ -39,28 +39,36 @@ d = "~/Documents"
 c = "~/.config"
 
 [keybindings]
-# dd: 選択中のファイル/ディレクトリをゴミ箱へ移動 (確認ダイアログあり)
-delete = "dd"
-# yy: 選択中のファイル/ディレクトリをコピー (Command+C でも可)
-copy   = "yy"
-# p: コピーしたファイルを現在のディレクトリに貼り付け (Command+V でも可)
-paste  = "p"
-# cmd+j: コンテキストメニューを開く (Cmd+J でメニュー表示)
+# cmd+backspace: 選択中のファイル/ディレクトリをゴミ箱へ移動 (確認ダイアログあり) / Move selected item to Trash (with confirm dialog)
+delete       = "cmd+backspace"
+# cmd+c: 選択中のファイル/ディレクトリをコピー (Mac標準ショートカット) / Copy selected item (Mac-standard shortcut)
+copy         = "cmd+c"
+# cmd+x: 選択中のファイル/ディレクトリをカット (Mac標準ショートカット) / Cut selected item (Mac-standard shortcut)
+cut          = "cmd+x"
+# cmd+v: コピー/カットしたファイルを現在のディレクトリに貼り付け (Mac標準ショートカット) / Paste clipboard into current directory (Mac-standard shortcut)
+paste        = "cmd+v"
+# space: Quick Look プレビューをトグル / Toggle Quick Look preview
+quick_look   = "space"
+# cmd+r: 選択中のアイテムをリネーム (Finder と同じショートカット) / Rename selected item (mirrors Finder)
+rename       = "cmd+r"
+# cmd+g: お気に入りディレクトリのポップアップを開く / Open favorites directory popup
+favorites    = "cmd+g"
+# cmd+j: コンテキストメニューを開く / Open context menu
 context_menu = "cmd+j"
-# cmd+shift+n: 新規フォルダを作成 (カーソル直下にインライン入力)
-new_folder = "cmd+shift+n"
-# cmd+n: 新規ファイルを作成 (カーソル直下にインライン入力)
-new_file = "cmd+n"
-# cmd+y: 訪問済みディレクトリの履歴ポップアップを開く
-history = "cmd+y"
-# cmd+p: カーソル中のファイル/フォルダのパスをクリップボードにコピー
-copy_path = "cmd+p"
-# shift+space: グリッドモードをトグル (サムネイル俯瞰ビュー)
+# cmd+shift+n: 新規フォルダを作成 (カーソル直下にインライン入力) / Create new folder inline
+new_folder   = "cmd+shift+n"
+# cmd+n: 新規ファイルを作成 (カーソル直下にインライン入力) / Create new file inline
+new_file     = "cmd+n"
+# cmd+y: 訪問済みディレクトリの履歴ポップアップを開く / Open visited-directory history popup
+history      = "cmd+y"
+# cmd+p: カーソル中のファイル/フォルダのパスをクリップボードにコピー / Copy selected item's path to clipboard
+copy_path    = "cmd+p"
+# tab: グリッドモードをトグル (サムネイル俯瞰ビュー) / Toggle thumbnail grid view
 grid_mode_toggle = "tab"
-# cmd+f: カレントディレクトリ内のファイル名フィルタ (インライン検索)
-inline_search = "cmd+f"
-# cmd+shift+f: ディレクトリをまたぐグローバルなファジーファインダーを開く
-fuzzy_finder = "cmd+shift+f"
+# cmd+f: カレントディレクトリ内のファイル名フィルタ (インライン検索) / Filter filenames in current directory (inline search)
+inline_search    = "cmd+f"
+# cmd+shift+f: ディレクトリをまたぐグローバルなファジーファインダーを開く / Open global fuzzy finder across directories
+fuzzy_finder     = "cmd+shift+f"
 
 # ── Fuzzy Finder (Cmd+Shift+F) ─────────────────────────────────────────────
 # ファジーファインダーで優先検索するディレクトリを設定します。
@@ -70,7 +78,7 @@ search_dirs = ["~"]   # デフォルト: ホームディレクトリ
 # max_results = 100     # 最大表示件数
 # max_depth   = 5       # サブディレクトリの探索深度
 
-# ── Favorites (Cmd+G) ──────────────────────────────────────────────────────
+# ── Favorites (favorites keybinding, default: Cmd+G) ───────────────────────
 # Cmd+G で表示するお気に入りディレクトリ。未設定時は下記4つがデフォルト。
 # (Directories shown in the Cmd+G favorites popup. Defaults to the 4 below if omitted.)
 #

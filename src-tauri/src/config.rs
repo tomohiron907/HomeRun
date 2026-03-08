@@ -31,7 +31,11 @@ pub enum SortOrder {
 pub struct OperationKeybindings {
     pub delete: String,
     pub copy: String,
+    pub cut: String,
     pub paste: String,
+    pub quick_look: String,
+    pub rename: String,
+    pub favorites: String,
     pub context_menu: String,
     pub new_folder: String,
     pub new_file: String,
@@ -45,9 +49,13 @@ pub struct OperationKeybindings {
 impl Default for OperationKeybindings {
     fn default() -> Self {
         Self {
-            delete: "dd".to_string(),
-            copy: "yy".to_string(),
-            paste: "p".to_string(),
+            delete: "cmd+backspace".to_string(),
+            copy: "cmd+c".to_string(),
+            cut: "cmd+x".to_string(),
+            paste: "cmd+v".to_string(),
+            quick_look: "space".to_string(),
+            rename: "cmd+r".to_string(),
+            favorites: "cmd+g".to_string(),
             context_menu: "cmd+j".to_string(),
             new_folder: "cmd+shift+n".to_string(),
             new_file: "cmd+n".to_string(),
@@ -140,7 +148,11 @@ pub struct FavoritesConfig {
 struct RawKeybindingsConfig {
     delete: Option<String>,
     copy: Option<String>,
+    cut: Option<String>,
     paste: Option<String>,
+    quick_look: Option<String>,
+    rename: Option<String>,
+    favorites: Option<String>,
     context_menu: Option<String>,
     new_folder: Option<String>,
     new_file: Option<String>,
@@ -245,7 +257,11 @@ fn build_app_config(raw: RawAppConfig) -> AppConfig {
     let operation_keybindings = OperationKeybindings {
         delete: raw.keybindings.delete.unwrap_or(defaults_kb.delete),
         copy: raw.keybindings.copy.unwrap_or(defaults_kb.copy),
+        cut: raw.keybindings.cut.unwrap_or(defaults_kb.cut),
         paste: raw.keybindings.paste.unwrap_or(defaults_kb.paste),
+        quick_look: raw.keybindings.quick_look.unwrap_or(defaults_kb.quick_look),
+        rename: raw.keybindings.rename.unwrap_or(defaults_kb.rename),
+        favorites: raw.keybindings.favorites.unwrap_or(defaults_kb.favorites),
         context_menu: raw.keybindings.context_menu.unwrap_or(defaults_kb.context_menu),
         new_folder: raw.keybindings.new_folder.unwrap_or(defaults_kb.new_folder),
         new_file: raw.keybindings.new_file.unwrap_or(defaults_kb.new_file),

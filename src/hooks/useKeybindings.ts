@@ -11,7 +11,7 @@ interface KeybindingOptions {
   openSelected: () => void;
   jumpTargets: Record<string, string>;
   jumpToDirectory: (path: string) => void;
-  operationBindings: { delete: string; copy: string; paste: string; context_menu: string; new_folder: string; new_file: string; history: string; copy_path: string; grid_mode_toggle: string; fuzzy_finder: string; inline_search: string };
+  operationBindings: { delete: string; copy: string; cut: string; paste: string; quick_look: string; rename: string; favorites: string; context_menu: string; new_folder: string; new_file: string; history: string; copy_path: string; grid_mode_toggle: string; fuzzy_finder: string; inline_search: string };
   copySelected: () => void;
   cutSelected: () => void;
   deleteSelected: () => void;
@@ -111,11 +111,6 @@ export function useKeybindings({
   const gPendingRef = useRef(false);
   const gTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Track the first key of a two-key operation sequence (dd / yy etc.)
-  // (ddやyyなど2キーシーケンスの1文字目を追跡する)
-  const opPendingKeyRef = useRef<string | null>(null);
-  const opTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       // All navigation is disabled while the fuzzy finder has focus
@@ -165,9 +160,11 @@ export function useKeybindings({
         return;
       }
 
-      // Cmd+G opens the favorites popup; metaKey distinguishes it from bare `g` (g-prefix mode)
-      // (metaKeyでbare gとのg-prefixモードとの競合を防ぐ)
-      if (e.metaKey && e.key === "g") {
+      // Config-driven keybinding for the favorites popup (default: Cmd+G)
+      // metaKey check is no longer needed since matchesKeybinding handles modifier parsing,
+      // and the favorites binding is checked before bare `g` reaches the switch statement.
+      // (matchesKeybindingが修飾キーを解析するためmetaKeyの個別チェックは不要。bare gより先に評価する)
+      if (matchesKeybinding(e, operationBindings.favorites)) {
         e.preventDefault();
         onOpenFavoritesPopup();
         return;
@@ -181,9 +178,9 @@ export function useKeybindings({
         return;
       }
 
-      // Cmd+R mirrors Finder's inline rename shortcut
-      // (FinderのインラインリネームショートカットCmd+Rを踏襲する)
-      if (e.metaKey && e.key === "r") {
+      // Config-driven keybinding for rename (default: Cmd+R, mirrors Finder)
+      // (設定可能なリネームショートカット。デフォルトはFinderと同じCmd+R)
+      if (matchesKeybinding(e, operationBindings.rename)) {
         e.preventDefault();
         onStartRename();
         return;
@@ -218,8 +215,8 @@ export function useKeybindings({
         return;
       }
 
-      // Grid mode toggle is disabled while in preview mode — Space is the sole exit key there
-      // (プレビューモード中はグリッドトグルを無効化し、SpaceのみでQuick Lookを抜けられるようにする)
+      // Grid mode toggle is disabled while in preview mode — quick_look is the sole exit key there
+      // (プレビューモード中はグリッドトグルを無効化し、quick_lookのみでQuick Lookを抜けられるようにする)
       if (!isPreviewMode && matchesKeybinding(e, operationBindings.grid_mode_toggle)) {
         e.preventDefault();
         onToggleGridMode();
@@ -248,74 +245,38 @@ export function useKeybindings({
         return;
       }
 
-      // Command+C / Command+X / Command+V — system shortcuts for copy/cut/paste
-      if (e.metaKey && e.key === "c") {
+      // Mac-standard copy / cut / paste shortcuts, now config-driven (default: Cmd+C/X/V)
+      // (Mac標準のコピー・カット・ペーストを設定可能にしたもの。デフォルトはCmd+C/X/V)
+      if (matchesKeybinding(e, operationBindings.copy)) {
         e.preventDefault();
         copySelected();
         return;
       }
-      if (e.metaKey && e.key === "x") {
+      if (matchesKeybinding(e, operationBindings.cut)) {
         e.preventDefault();
         cutSelected();
         return;
       }
-      if (e.metaKey && e.key === "v") {
+      if (matchesKeybinding(e, operationBindings.paste)) {
         e.preventDefault();
         pasteToDir();
         return;
       }
 
-      // Complete a pending two-key operation sequence if the second key matches
-      // (2キーシーケンスの待機中に2文字目が来たら操作を実行する)
-      if (opPendingKeyRef.current !== null) {
-        const pending = opPendingKeyRef.current;
-        opPendingKeyRef.current = null;
-        if (opTimerRef.current !== null) {
-          clearTimeout(opTimerRef.current);
-          opTimerRef.current = null;
-        }
-
-        const isSecondKey = (binding: string) =>
-          binding.length === 2 &&
-          binding[0] === pending &&
-          binding[1] === e.key;
-
-        if (isSecondKey(operationBindings.delete)) {
-          e.preventDefault();
-          deleteSelected();
-          return;
-        }
-        if (isSecondKey(operationBindings.copy)) {
-          e.preventDefault();
-          copySelected();
-          return;
-        }
-        // Pending key did not complete any sequence; fall through to normal handling
-      }
-
-      // Single-key paste binding
-      if (
-        operationBindings.paste.length === 1 &&
-        e.key === operationBindings.paste
-      ) {
+      // Config-driven delete (default: Cmd+Backspace, matching macOS Finder trash shortcut)
+      // (設定可能な削除ショートカット。デフォルトはmacOS FinderのCmd+Backspace)
+      if (matchesKeybinding(e, operationBindings.delete)) {
         e.preventDefault();
-        pasteToDir();
+        deleteSelected();
         return;
       }
 
-      // Start a two-key operation sequence if the pressed key matches a first character
-      // (2キーシーケンスの1文字目に一致したら待機状態に入る)
-      const twoKeyBindings = [operationBindings.delete, operationBindings.copy];
-      const matchedFirst = twoKeyBindings.find(
-        (b) => b.length === 2 && b[0] === e.key
-      );
-      if (matchedFirst) {
+      // Quick Look toggle applies in both normal and grid modes, so it's checked before
+      // the mode-specific switch statements to avoid duplicating the handler.
+      // (Quick Lookはノーマルとグリッドモードどちらでも有効なため、モード分岐より先にチェックする)
+      if (matchesKeybinding(e, operationBindings.quick_look)) {
         e.preventDefault();
-        opPendingKeyRef.current = e.key;
-        opTimerRef.current = setTimeout(() => {
-          opPendingKeyRef.current = null;
-          opTimerRef.current = null;
-        }, 1000);
+        onTogglePreviewMode();
         return;
       }
 
@@ -389,12 +350,6 @@ export function useKeybindings({
             e.preventDefault();
             openSelected();
             break;
-          case " ":
-            // Space enters Quick Look even from grid mode, consistent with normal mode
-            // (グリッドモードからでも通常モードと同様にSpaceでクイックルックに入れるようにする)
-            e.preventDefault();
-            onTogglePreviewMode();
-            break;
         }
 
         // Escape in grid mode follows the same cascade as normal mode — grid toggle is Tab-only
@@ -413,16 +368,6 @@ export function useKeybindings({
       }
 
       switch (e.key) {
-        case " ":
-          e.preventDefault();
-          onTogglePreviewMode();
-          break;
-        case "/":
-          // `/` mirrors Vim's search command and opens inline search for the current directory
-          // (Vimの検索コマンドと同じ `/` でカレントディレクトリのインライン検索を開く)
-          e.preventDefault();
-          onOpenInlineSearch();
-          break;
         case "g":
           // Enter g-prefix mode; auto-cancel after 1 s to prevent stuck state
           // (1秒後に自動キャンセルしてgが宙ぶらりんになるのを防ぐ)
