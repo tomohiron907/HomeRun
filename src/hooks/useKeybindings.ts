@@ -307,7 +307,9 @@ export function useKeybindings({
             gTimerRef.current = null;
           }, 1000);
           break;
-        case "j": {
+        case "j":
+        case "J":
+        case "ArrowDown": {
           e.preventDefault();
           // Skip hidden (cut) entries when moving down
           // (下移動時にカット済み非表示エントリをスキップする)
@@ -316,7 +318,9 @@ export function useKeybindings({
           if (next < entriesCount) setSelectedIndex(next);
           break;
         }
-        case "k": {
+        case "k":
+        case "K":
+        case "ArrowUp": {
           e.preventDefault();
           // Skip hidden (cut) entries when moving up
           // (上移動時にカット済み非表示エントリをスキップする)
@@ -326,10 +330,14 @@ export function useKeybindings({
           break;
         }
         case "l":
+        case "L":
+        case "ArrowRight":
           e.preventDefault();
           navigate();
           break;
         case "h":
+        case "H":
+        case "ArrowLeft":
           e.preventDefault();
           // Exit preview mode first so the user returns to normal browsing state before navigating up
           // (上移動前にプレビューモードを終了して通常ブラウジング状態に戻す)
