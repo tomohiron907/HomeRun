@@ -2,6 +2,7 @@ import { useRef, useEffect, useState, useMemo, useCallback } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { invoke } from "@tauri-apps/api/core";
 import ColumnView from "./components/ColumnView";
+import GridView from "./components/GridView";
 import Preview from "./components/Preview";
 import ConfirmDialog from "./components/ConfirmDialog";
 import StagingArea from "./components/StagingArea";
@@ -33,6 +34,7 @@ interface OperationKeybindings {
   new_file: string;
   history: string;
   copy_path: string;
+  grid_mode_toggle: string;
 }
 
 function App() {
@@ -58,6 +60,8 @@ function App() {
   const contextMenu = useContextMenu();
 
   const [isPreviewMode, setIsPreviewMode] = useState(false);
+  const [isGridMode, setIsGridMode] = useState(false);
+  const [gridColumnCount, setGridColumnCount] = useState(5);
 
   const togglePreviewMode = useCallback(async () => {
     if (isPreviewMode) {
@@ -68,11 +72,19 @@ function App() {
       // Only enter preview mode for files — directories don't have a useful inline preview
       // (ディレクトリには意味のあるインラインプレビューがないためファイルのみ対象にする)
       if (entry && !entry.is_dir) {
+        // Exit grid mode first so the normal column+preview layout renders correctly.
+        // Grid mode no longer resizes the window, so enter_preview_window handles the resize.
+        // (グリッドモードはウィンドウをリサイズしないため、enter_preview_windowがリサイズを担う)
+        if (isGridMode) setIsGridMode(false);
         setIsPreviewMode(true);
         await invoke("enter_preview_window");
       }
     }
-  }, [isPreviewMode, entries, selectedIndex]);
+  }, [isPreviewMode, isGridMode, entries, selectedIndex]);
+
+  const toggleGridMode = useCallback(() => {
+    setIsGridMode((prev) => !prev);
+  }, []);
 
   const [pendingRename, setPendingRename] = useState<typeof entries[0] | null>(null);
   const [pendingNew, setPendingNew] = useState<"folder" | "file" | null>(null);
@@ -129,7 +141,7 @@ function App() {
 
   const [jumpTargets, setJumpTargets] = useState<Record<string, string>>({});
   const [operationBindings, setOperationBindings] =
-    useState<OperationKeybindings>({ delete: "dd", copy: "yy", paste: "p", context_menu: "cmd+j", new_folder: "cmd+shift+n", new_file: "cmd+n", history: "cmd+y", copy_path: "cmd+p" });
+    useState<OperationKeybindings>({ delete: "dd", copy: "yy", paste: "p", context_menu: "cmd+j", new_folder: "cmd+shift+n", new_file: "cmd+n", history: "cmd+y", copy_path: "cmd+p", grid_mode_toggle: "tab" });
 
   const {
     clipboard,
@@ -328,10 +340,17 @@ function App() {
     entries,
     setSelectedIndex,
     navigate: () => {
-      // l only descends into directories; Enter is the sole key to open files
-      // (lはディレクトリへの移動専用。ファイルを開くのはEnterのみ)
       const entry = entries[selectedIndex];
-      if (entry?.is_dir) navigate(entry.path);
+      if (isGridMode) {
+        // In grid mode, L/ArrowRight navigates into dirs AND opens files
+        // (グリッドモードではL/ArrowRightでディレクトリ移動もファイルオープンも行う)
+        if (entry?.is_dir) navigate(entry.path);
+        else if (entry) openSelected(entry.path);
+      } else {
+        // l only descends into directories; Enter is the sole key to open files
+        // (lはディレクトリへの移動専用。ファイルを開くのはEnterのみ)
+        if (entry?.is_dir) navigate(entry.path);
+      }
     },
     goUp,
     openSelected: () => {
@@ -412,6 +431,9 @@ function App() {
     isNewItemOpen: pendingNew !== null,
     onTogglePreviewMode: togglePreviewMode,
     isPreviewMode,
+    isGridMode,
+    gridColumnCount,
+    onToggleGridMode: toggleGridMode,
   });
 
   // Focus the column view whenever the popup window is shown via the global shortcut,
@@ -438,11 +460,11 @@ function App() {
   return (
     <div className={`flex flex-col h-screen bg-zinc-900/5 text-zinc-100 font-mono select-none rounded-xl overflow-hidden border ${import.meta.env.DEV ? "border-2 border-blue-300" : "border-white/40"}`}>
       <div className="flex flex-1 overflow-hidden">
-        {/* Hide parent column in preview mode to give maximum space to the large preview
-            (プレビューモードでは大きなプレビューに最大スペースを与えるため親カラムを非表示にする) */}
+        {/* Hide parent column only in preview mode; grid mode keeps it as a navigation anchor
+            (親カラムはプレビューモード時のみ非表示。グリッドモードではナビゲーションの基点として残す) */}
         {!isPreviewMode && (
           <ColumnView
-            flexClass="flex-[3]"
+            flexClass={isGridMode ? "flex-[2]" : "flex-[3]"}
             isActive={false}
             entries={parentEntries}
             selectedIndex={parentSelectedIndex}
@@ -452,44 +474,80 @@ function App() {
             icons={icons}
           />
         )}
-        {/* Active directory column */}
-        <ColumnView
-          ref={columnViewRef}
-          flexClass={isPreviewMode ? "flex-[2]" : "flex-[4]"}
-          entries={entries}
-          selectedIndex={selectedIndex}
-          onSelect={setSelectedIndex}
-          onNavigate={(entry) => {
-            if (entry.is_dir) navigate(entry.path);
-            else openSelected(entry.path);
-          }}
-          isLoading={isLoading}
-          icons={icons}
-          lastAction={lastAction}
-          onAnimationDone={clearLastAction}
-          cutPaths={cutPaths}
-          renamingPath={pendingRename?.path ?? null}
-          onRenameConfirm={async (newName) => {
-            // Record as destination when the user renames a file here
-            // (リネームを行ったディレクトリを目的地として履歴に記録する)
-            historyPopup.push(currentPath);
-            await invoke("rename_file", { path: pendingRename!.path, newName });
-            setPendingRename(null);
-            reload();
-          }}
-          onRenameCancel={() => setPendingRename(null)}
-          onItemContextMenu={(_entry, x, y) => openContextMenuAtCursor(x, y)}
-          newItemType={pendingNew}
-          newItemInsertAfterIndex={pendingNew !== null ? selectedIndex : null}
-          onNewItemConfirm={handleNewItemConfirm}
-          onNewItemCancel={() => setPendingNew(null)}
-        />
-        <Preview
-          entry={selectedEntry}
-          className={isPreviewMode ? "flex-[8]" : "flex-[3]"}
-          icons={icons}
-          isPreviewMode={isPreviewMode}
-        />
+        {/* Grid mode: full-width thumbnail grid; normal mode: column list with preview */}
+        {isGridMode ? (
+          <GridView
+            ref={columnViewRef}
+            flexClass="flex-[8]"
+            entries={entries}
+            selectedIndex={selectedIndex}
+            onSelect={setSelectedIndex}
+            onNavigate={(entry) => {
+              if (entry.is_dir) navigate(entry.path);
+              else openSelected(entry.path);
+            }}
+            isLoading={isLoading}
+            icons={icons}
+            lastAction={lastAction}
+            onAnimationDone={clearLastAction}
+            cutPaths={cutPaths}
+            renamingPath={pendingRename?.path ?? null}
+            onRenameConfirm={async (newName) => {
+              historyPopup.push(currentPath);
+              await invoke("rename_file", { path: pendingRename!.path, newName });
+              setPendingRename(null);
+              reload();
+            }}
+            onRenameCancel={() => setPendingRename(null)}
+            onItemContextMenu={(_entry, x, y) => openContextMenuAtCursor(x, y)}
+            newItemType={pendingNew}
+            newItemInsertAfterIndex={pendingNew !== null ? selectedIndex : null}
+            onNewItemConfirm={handleNewItemConfirm}
+            onNewItemCancel={() => setPendingNew(null)}
+            onColumnCountChange={setGridColumnCount}
+          />
+        ) : (
+          <>
+            {/* Active directory column */}
+            <ColumnView
+              ref={columnViewRef}
+              flexClass={isPreviewMode ? "flex-[2]" : "flex-[4]"}
+              entries={entries}
+              selectedIndex={selectedIndex}
+              onSelect={setSelectedIndex}
+              onNavigate={(entry) => {
+                if (entry.is_dir) navigate(entry.path);
+                else openSelected(entry.path);
+              }}
+              isLoading={isLoading}
+              icons={icons}
+              lastAction={lastAction}
+              onAnimationDone={clearLastAction}
+              cutPaths={cutPaths}
+              renamingPath={pendingRename?.path ?? null}
+              onRenameConfirm={async (newName) => {
+                // Record as destination when the user renames a file here
+                // (リネームを行ったディレクトリを目的地として履歴に記録する)
+                historyPopup.push(currentPath);
+                await invoke("rename_file", { path: pendingRename!.path, newName });
+                setPendingRename(null);
+                reload();
+              }}
+              onRenameCancel={() => setPendingRename(null)}
+              onItemContextMenu={(_entry, x, y) => openContextMenuAtCursor(x, y)}
+              newItemType={pendingNew}
+              newItemInsertAfterIndex={pendingNew !== null ? selectedIndex : null}
+              onNewItemConfirm={handleNewItemConfirm}
+              onNewItemCancel={() => setPendingNew(null)}
+            />
+            <Preview
+              entry={selectedEntry}
+              className={isPreviewMode ? "flex-[8]" : "flex-[3]"}
+              icons={icons}
+              isPreviewMode={isPreviewMode}
+            />
+          </>
+        )}
       </div>
       {pendingDelete && (
         <ConfirmDialog

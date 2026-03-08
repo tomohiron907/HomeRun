@@ -157,6 +157,8 @@ pub fn run() {
             commands::pick_app_to_open_with,
             commands::enter_preview_window,
             commands::exit_preview_window,
+            commands::enter_grid_window,
+            commands::exit_grid_window,
             commands::read_text_file,
         ])
         .run(tauri::generate_context!())

@@ -17,6 +17,7 @@ pub struct OperationKeybindingsDto {
     pub new_file: String,
     pub history: String,
     pub copy_path: String,
+    pub grid_mode_toggle: String,
 }
 
 #[tauri::command]
@@ -183,6 +184,7 @@ pub fn get_operation_keybindings() -> OperationKeybindingsDto {
         new_file: kb.new_file,
         history: kb.history,
         copy_path: kb.copy_path,
+        grid_mode_toggle: kb.grid_mode_toggle,
     }
 }
 
@@ -718,6 +720,53 @@ pub async fn enter_preview_window(window: tauri::WebviewWindow) -> Result<(), St
 // (起動時と同じデフォルトサイズに戻す)
 #[tauri::command]
 pub async fn exit_preview_window(window: tauri::WebviewWindow) -> Result<(), String> {
+    let monitor = window
+        .current_monitor()
+        .map_err(|e| e.to_string())?
+        .ok_or("no monitor")?;
+    let mon_size = monitor.size();
+    let mon_pos = monitor.position();
+    let scale = monitor.scale_factor();
+    // Convert logical 900×600 to physical pixels to compute the exact center offset
+    // (論理サイズを物理ピクセルに変換して正確な中央オフセットを算出する)
+    let phys_w = (900.0 * scale) as u32;
+    let phys_h = (600.0 * scale) as u32;
+    let pos = centered_position(*mon_pos, *mon_size, phys_w, phys_h);
+    window
+        .set_size(tauri::Size::Logical(tauri::LogicalSize::new(900.0, 600.0)))
+        .map_err(|e| e.to_string())?;
+    window
+        .set_position(tauri::Position::Physical(pos))
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+// Resize to 90% of the current monitor so the grid has maximum room for thumbnails
+// while still leaving a visible border (グリッドのサムネイル表示領域を最大化しつつ余白を残すため90%にする)
+#[tauri::command]
+pub async fn enter_grid_window(window: tauri::WebviewWindow) -> Result<(), String> {
+    let monitor = window
+        .current_monitor()
+        .map_err(|e| e.to_string())?
+        .ok_or("no monitor")?;
+    let mon_size = monitor.size();
+    let mon_pos = monitor.position();
+    let w = (mon_size.width as f64 * 0.90) as u32;
+    let h = (mon_size.height as f64 * 0.90) as u32;
+    let pos = centered_position(*mon_pos, *mon_size, w, h);
+    window
+        .set_size(tauri::Size::Physical(tauri::PhysicalSize::new(w, h)))
+        .map_err(|e| e.to_string())?;
+    window
+        .set_position(tauri::Position::Physical(pos))
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+// Restore the default 900×600 size used at startup so the window returns to its normal state
+// (起動時と同じデフォルトサイズに戻す)
+#[tauri::command]
+pub async fn exit_grid_window(window: tauri::WebviewWindow) -> Result<(), String> {
     let monitor = window
         .current_monitor()
         .map_err(|e| e.to_string())?

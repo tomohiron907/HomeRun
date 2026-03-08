@@ -55,6 +55,8 @@ new_file = "cmd+n"
 history = "cmd+y"
 # cmd+p: カーソル中のファイル/フォルダのパスをクリップボードにコピー
 copy_path = "cmd+p"
+# shift+space: グリッドモードをトグル (サムネイル俯瞰ビュー)
+grid_mode_toggle = "tab"
 
 # ── Fuzzy Finder (/ または Cmd+F) ──────────────────────────────────────────
 # ファジーファインダーで優先検索するディレクトリを設定します。

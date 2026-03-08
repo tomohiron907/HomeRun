@@ -11,7 +11,7 @@ interface KeybindingOptions {
   openSelected: () => void;
   jumpTargets: Record<string, string>;
   jumpToDirectory: (path: string) => void;
-  operationBindings: { delete: string; copy: string; paste: string; context_menu: string; new_folder: string; new_file: string; history: string; copy_path: string };
+  operationBindings: { delete: string; copy: string; paste: string; context_menu: string; new_folder: string; new_file: string; history: string; copy_path: string; grid_mode_toggle: string };
   copySelected: () => void;
   cutSelected: () => void;
   deleteSelected: () => void;
@@ -37,17 +37,24 @@ interface KeybindingOptions {
   onCopyPath: () => void;
   onTogglePreviewMode: () => void;
   isPreviewMode: boolean;
+  isGridMode: boolean;
+  gridColumnCount: number;
+  onToggleGridMode: () => void;
 }
 
 // Parse a keybinding string like "cmd+j" or "ctrl+shift+k" into its modifiers and key.
 // Allows config-driven bindings without hardcoding modifier checks at each call site.
-// (設定ファイルのキーバインド文字列をパースして各コールサイトでのハードコードを避ける)
+// Normalise " " → "space" so config strings like "shift+space" match the Space key event.
+// (設定ファイルのキーバインド文字列をパースして各コールサイトでのハードコードを避ける。スペースキーを正規化する)
 function matchesKeybinding(e: KeyboardEvent, binding: string): boolean {
   const parts = binding.toLowerCase().split("+");
   const key = parts[parts.length - 1];
   const mods = parts.slice(0, -1);
+  // e.key for the Space bar is " " but config strings use "space"
+  // (スペースバーのe.keyは" "だが設定文字列は"space"なので正規化する)
+  const eventKey = e.key === " " ? "space" : e.key.toLowerCase();
   return (
-    e.key.toLowerCase() === key &&
+    eventKey === key &&
     e.metaKey === (mods.includes("cmd") || mods.includes("meta")) &&
     e.ctrlKey === mods.includes("ctrl") &&
     e.altKey === (mods.includes("alt") || mods.includes("option")) &&
@@ -91,6 +98,9 @@ export function useKeybindings({
   onCopyPath,
   onTogglePreviewMode,
   isPreviewMode,
+  isGridMode,
+  gridColumnCount,
+  onToggleGridMode,
 }: KeybindingOptions) {
   // Track g-prefix state with a ref to avoid re-renders and stale closure issues
   // (useRefで管理することで再レンダリングなしかつ古いクロージャ問題を回避する)
@@ -193,6 +203,14 @@ export function useKeybindings({
         return;
       }
 
+      // Grid mode toggle — checked before hjkl so Shift+Space doesn't fall through to Space handling
+      // (hjkl処理より先にグリッドモードトグルをチェックし、Shift+SpaceがSpaceにフォールスルーしないようにする)
+      if (matchesKeybinding(e, operationBindings.grid_mode_toggle)) {
+        e.preventDefault();
+        onToggleGridMode();
+        return;
+      }
+
       // Shift+Enter selects the opening app; plain Enter opens with the default
       // (Shift+Enterでアプリ選択、plainなEnterはデフォルトアプリで開く)
       if (e.key === "Enter" && e.shiftKey) {
@@ -283,6 +301,82 @@ export function useKeybindings({
           opPendingKeyRef.current = null;
           opTimerRef.current = null;
         }, 1000);
+        return;
+      }
+
+      // Grid mode overrides hjkl for 2D navigation; H/L and arrows retain parent/child movement
+      // (グリッドモードはhjklを2Dナビゲーションに変更する。H/Lと矢印キーは親/子移動を維持する)
+      if (isGridMode) {
+        switch (e.key) {
+          case "h": {
+            // Move left within the current row; stop at the first column
+            // (現在行内で左移動し、先頭列で止まる)
+            e.preventDefault();
+            const col = selectedIndex % gridColumnCount;
+            if (col > 0) setSelectedIndex(selectedIndex - 1);
+            break;
+          }
+          case "l": {
+            // Move right within the current row; stop at the last column or last entry
+            // (現在行内で右移動し、最終列または最終エントリで止まる)
+            e.preventDefault();
+            const col = selectedIndex % gridColumnCount;
+            if (col < gridColumnCount - 1 && selectedIndex + 1 < entriesCount) {
+              let next = selectedIndex + 1;
+              while (next < entriesCount && skipPaths?.has(entries[next]?.path)) next++;
+              if (next < entriesCount) setSelectedIndex(next);
+            }
+            break;
+          }
+          case "j":
+          case "ArrowDown": {
+            // Move down one row; stay within bounds
+            // (1行下に移動し、範囲外では止まる)
+            e.preventDefault();
+            const next = selectedIndex + gridColumnCount;
+            if (next < entriesCount) setSelectedIndex(next);
+            break;
+          }
+          case "k":
+          case "ArrowUp": {
+            // Move up one row; stay within bounds
+            // (1行上に移動し、範囲外では止まる)
+            e.preventDefault();
+            const prev = selectedIndex - gridColumnCount;
+            if (prev >= 0) setSelectedIndex(prev);
+            break;
+          }
+          case "H":
+          case "ArrowLeft":
+            // Parent directory navigation — same as normal mode's h
+            // (親ディレクトリへの移動 — 通常モードのhと同じ)
+            e.preventDefault();
+            goUp();
+            break;
+          case "L":
+          case "ArrowRight":
+            // Enter directory or open file — same as normal mode's l/Enter for dirs
+            // (ディレクトリへ入るまたはファイルを開く — 通常モードのl/Enterと同じ)
+            e.preventDefault();
+            navigate();
+            break;
+          case "Enter":
+            e.preventDefault();
+            openSelected();
+            break;
+          case " ":
+            // Space enters Quick Look even from grid mode, consistent with normal mode
+            // (グリッドモードからでも通常モードと同様にSpaceでクイックルックに入れるようにする)
+            e.preventDefault();
+            onTogglePreviewMode();
+            break;
+          case "Escape":
+            // Exit grid mode first; fall through to clipboard/hide only in normal mode
+            // (まずグリッドモードを終了し、通常モード時のみクリップボードクリアやウィンドウ非表示に進む)
+            e.preventDefault();
+            onToggleGridMode();
+            break;
+        }
         return;
       }
 
@@ -401,5 +495,8 @@ export function useKeybindings({
     onCopyPath,
     onTogglePreviewMode,
     isPreviewMode,
+    isGridMode,
+    gridColumnCount,
+    onToggleGridMode,
   ]);
 }
