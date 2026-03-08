@@ -11,7 +11,7 @@ interface KeybindingOptions {
   openSelected: () => void;
   jumpTargets: Record<string, string>;
   jumpToDirectory: (path: string) => void;
-  operationBindings: { delete: string; copy: string; paste: string; context_menu: string; new_folder: string; new_file: string; history: string; copy_path: string; grid_mode_toggle: string };
+  operationBindings: { delete: string; copy: string; paste: string; context_menu: string; new_folder: string; new_file: string; history: string; copy_path: string; grid_mode_toggle: string; fuzzy_finder: string; inline_search: string };
   copySelected: () => void;
   cutSelected: () => void;
   deleteSelected: () => void;
@@ -150,15 +150,16 @@ export function useKeybindings({
       // (Open Withメニューが開いている間は自身のハンドラに委ねてここでは何もしない)
       if (isOpenWithOpen) return;
 
-      // Cmd+F opens inline search (filter within the current directory)
-      // Cmd+Shift+F opens the global fuzzy finder (cross-directory search)
-      // (Cmd+Fはカレントディレクトリ内のインライン検索、Cmd+Shift+Fはグローバルなファジーファインダー)
-      if (e.metaKey && e.key === "f" && !e.shiftKey) {
+      // Config-driven shortcut to open inline search (filter within the current directory)
+      // (設定可能なキーでカレントディレクトリのインライン検索を開く)
+      if (matchesKeybinding(e, operationBindings.inline_search)) {
         e.preventDefault();
         onOpenInlineSearch();
         return;
       }
-      if (e.metaKey && e.shiftKey && e.key === "F") {
+      // Config-driven shortcut to open the global fuzzy finder (cross-directory search)
+      // (設定可能なキーでディレクトリをまたぐグローバルなファジーファインダーを開く)
+      if (matchesKeybinding(e, operationBindings.fuzzy_finder)) {
         e.preventDefault();
         onOpenFuzzyFinder();
         return;

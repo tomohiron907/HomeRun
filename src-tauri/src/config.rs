@@ -38,6 +38,8 @@ pub struct OperationKeybindings {
     pub history: String,
     pub copy_path: String,
     pub grid_mode_toggle: String,
+    pub fuzzy_finder: String,
+    pub inline_search: String,
 }
 
 impl Default for OperationKeybindings {
@@ -52,6 +54,8 @@ impl Default for OperationKeybindings {
             history: "cmd+y".to_string(),
             copy_path: "cmd+p".to_string(),
             grid_mode_toggle: "tab".to_string(),
+            fuzzy_finder: "cmd+shift+f".to_string(),
+            inline_search: "cmd+f".to_string(),
         }
     }
 }
@@ -143,6 +147,8 @@ struct RawKeybindingsConfig {
     history: Option<String>,
     copy_path: Option<String>,
     grid_mode_toggle: Option<String>,
+    fuzzy_finder: Option<String>,
+    inline_search: Option<String>,
 }
 
 // ── AppConfig (public) ────────────────────────────────────────────────────────
@@ -246,6 +252,8 @@ fn build_app_config(raw: RawAppConfig) -> AppConfig {
         history: raw.keybindings.history.unwrap_or(defaults_kb.history),
         copy_path: raw.keybindings.copy_path.unwrap_or(defaults_kb.copy_path),
         grid_mode_toggle: raw.keybindings.grid_mode_toggle.unwrap_or(defaults_kb.grid_mode_toggle),
+        fuzzy_finder: raw.keybindings.fuzzy_finder.unwrap_or(defaults_kb.fuzzy_finder),
+        inline_search: raw.keybindings.inline_search.unwrap_or(defaults_kb.inline_search),
     };
 
     let fuzzy_finder = resolve_fuzzy_finder_config(raw.fuzzy_finder);

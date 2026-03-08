@@ -47,9 +47,10 @@ export default function InlineSearchBar({
             onNavigateNext();
           }
           break;
-        case "f":
-          // Swallow Cmd+F so a second press doesn't re-open or conflict
-          // (Cmd+Fの二重起動や競合を防ぐため飲み込む)
+        default:
+          // Swallow Cmd+anything so system/global shortcuts don't fire while inline search is open.
+          // This prevents e.g. Cmd+F re-triggering open or Cmd+Shift+F opening the fuzzy finder.
+          // (インライン検索中はCmd+キーをすべて飲み込み、グローバルショートカットとの競合を防ぐ)
           if (e.metaKey) {
             e.preventDefault();
             e.stopPropagation();

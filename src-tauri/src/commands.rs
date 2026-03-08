@@ -18,6 +18,8 @@ pub struct OperationKeybindingsDto {
     pub history: String,
     pub copy_path: String,
     pub grid_mode_toggle: String,
+    pub fuzzy_finder: String,
+    pub inline_search: String,
 }
 
 #[tauri::command]
@@ -185,6 +187,8 @@ pub fn get_operation_keybindings() -> OperationKeybindingsDto {
         history: kb.history,
         copy_path: kb.copy_path,
         grid_mode_toggle: kb.grid_mode_toggle,
+        fuzzy_finder: kb.fuzzy_finder,
+        inline_search: kb.inline_search,
     }
 }
 
