@@ -9,6 +9,7 @@ const DEFAULT_ACTIONS: &[(&str, &str)] = &[
     ("convert_heic_to_png.sh", include_str!("../../actions/convert_heic_to_png.sh")),
     ("make_executable.sh", include_str!("../../actions/make_executable.sh")),
     ("open_with_vscode.sh", include_str!("../../actions/open_with_vscode.sh")),
+    ("compress_to_zip.sh", include_str!("../../actions/compress_to_zip.sh")),
 ];
 
 pub fn actions_dir() -> PathBuf {
