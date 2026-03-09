@@ -1,3 +1,4 @@
+mod actions;
 mod commands;
 mod config;
 mod frecency;
@@ -27,6 +28,10 @@ pub fn run() {
             // Create ~/.config/HomeRun/config.toml on first launch if it doesn't exist
             // (初回起動時にデフォルト設定ファイルを生成する)
             config::load_or_init();
+
+            // Write default action scripts to ~/.config/HomeRun/actions/ on first launch
+            // (初回起動時にデフォルトアクションスクリプトをアクションディレクトリに書き出す)
+            actions::ensure_default_actions();
 
             // Load frecency history and register it as shared state so commands can access
             // it without re-reading the file on every call (アクセス履歴をStateとして登録し毎回ファイルを読まずに済むようにする)
@@ -161,6 +166,8 @@ pub fn run() {
             commands::exit_grid_window,
             commands::read_text_file,
             commands::open_in_terminal,
+            commands::list_actions,
+            commands::run_action,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

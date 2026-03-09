@@ -13,3 +13,9 @@ export interface StagingEntry {
   entry: FileEntry;
   operation: ClipboardOperation;
 }
+
+export interface ActionItem {
+  id: string;
+  name: string;
+  path: string;
+}

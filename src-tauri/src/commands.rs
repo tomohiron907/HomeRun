@@ -25,6 +25,14 @@ pub struct OperationKeybindingsDto {
     pub fuzzy_finder: String,
     pub inline_search: String,
     pub open_in_terminal: String,
+    pub actions: String,
+}
+
+#[derive(Serialize)]
+pub struct ActionItem {
+    pub id: String,
+    pub name: String,
+    pub path: String,
 }
 
 #[tauri::command]
@@ -199,7 +207,66 @@ pub fn get_operation_keybindings() -> OperationKeybindingsDto {
         fuzzy_finder: kb.fuzzy_finder,
         inline_search: kb.inline_search,
         open_in_terminal: kb.open_in_terminal,
+        actions: kb.actions,
     }
+}
+
+/// List all .sh scripts in ~/.config/HomeRun/actions/, sorted by name.
+/// Offloaded to a blocking thread because read_dir does file I/O.
+/// (read_dirはI/Oのためblocking threadで実行する)
+#[tauri::command]
+pub async fn list_actions() -> Result<Vec<ActionItem>, String> {
+    tokio::task::spawn_blocking(|| {
+        let dir = crate::actions::actions_dir();
+        let mut items: Vec<ActionItem> = std::fs::read_dir(&dir)
+            .map_err(|e| e.to_string())?
+            .filter_map(|entry| entry.ok())
+            .filter(|entry| {
+                entry
+                    .file_name()
+                    .to_str()
+                    .map(|n| n.ends_with(".sh"))
+                    .unwrap_or(false)
+            })
+            .map(|entry| {
+                let filename = entry.file_name().to_string_lossy().into_owned();
+                let name = crate::actions::filename_to_display_name(&filename);
+                let path = entry.path().to_string_lossy().into_owned();
+                ActionItem { id: filename, name, path }
+            })
+            .collect();
+        items.sort_by(|a, b| a.name.cmp(&b.name));
+        Ok(items)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Run a script with the target path as $1.
+/// Returns stdout on success, or stderr as an Err so the frontend can show a toast.
+/// (成功時はstdoutを返し、失敗時はstderrをErrとして返してフロントエンドがトーストを表示できるようにする)
+#[tauri::command]
+pub async fn run_action(action_path: String, target_path: String) -> Result<String, String> {
+    tokio::task::spawn_blocking(move || {
+        let parent_dir = std::path::Path::new(&target_path)
+            .parent()
+            .map(|p| p.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let out = std::process::Command::new("bash")
+            .arg(&action_path)
+            .arg(&target_path)
+            .env("HOME_RUN_TARGET", &target_path)
+            .env("HOME_RUN_DIR", &parent_dir)
+            .output()
+            .map_err(|e| e.to_string())?;
+        if out.status.success() {
+            Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
+        } else {
+            Err(String::from_utf8_lossy(&out.stderr).trim().to_string())
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 // Reload config so terminal app changes take effect without restart

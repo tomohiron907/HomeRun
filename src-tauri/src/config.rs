@@ -45,6 +45,7 @@ pub struct OperationKeybindings {
     pub fuzzy_finder: String,
     pub inline_search: String,
     pub open_in_terminal: String,
+    pub actions: String,
 }
 
 impl Default for OperationKeybindings {
@@ -66,6 +67,7 @@ impl Default for OperationKeybindings {
             fuzzy_finder: "cmd+shift+f".to_string(),
             inline_search: "cmd+f".to_string(),
             open_in_terminal: "cmd+t".to_string(),
+            actions: "cmd+shift+x".to_string(),
         }
     }
 }
@@ -178,6 +180,7 @@ struct RawKeybindingsConfig {
     fuzzy_finder: Option<String>,
     inline_search: Option<String>,
     open_in_terminal: Option<String>,
+    actions: Option<String>,
 }
 
 // ── AppConfig (public) ────────────────────────────────────────────────────────
@@ -290,6 +293,7 @@ fn build_app_config(raw: RawAppConfig) -> AppConfig {
         fuzzy_finder: raw.keybindings.fuzzy_finder.unwrap_or(defaults_kb.fuzzy_finder),
         inline_search: raw.keybindings.inline_search.unwrap_or(defaults_kb.inline_search),
         open_in_terminal: raw.keybindings.open_in_terminal.unwrap_or(defaults_kb.open_in_terminal),
+        actions: raw.keybindings.actions.unwrap_or(defaults_kb.actions),
     };
 
     let fuzzy_finder = resolve_fuzzy_finder_config(raw.fuzzy_finder);

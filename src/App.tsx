@@ -13,6 +13,7 @@ import FavoritesPopup from "./components/FavoritesPopup";
 import HistoryPopup from "./components/HistoryPopup";
 import ContextMenu from "./components/ContextMenu";
 import OpenWithMenu from "./components/OpenWithMenu";
+import ActionsMenu from "./components/ActionsMenu";
 import type { FlyingItemData } from "./components/FlyingClone";
 import { useFileState } from "./hooks/useFileState";
 import { useKeybindings } from "./hooks/useKeybindings";
@@ -44,6 +45,7 @@ interface OperationKeybindings {
   fuzzy_finder: string;
   inline_search: string;
   open_in_terminal: string;
+  actions: string;
 }
 
 function App() {
@@ -115,6 +117,19 @@ function App() {
     filePath: string | null;
   }>({ isOpen: false, position: null, filePath: null });
 
+  const [actionsMenu, setActionsMenu] = useState<{
+    isOpen: boolean;
+    position: { x: number; y: number } | null;
+    targetPath: string | null;
+  }>({ isOpen: false, position: null, targetPath: null });
+
+  const [toast, setToast] = useState<{ message: string; type: "success" | "error" } | null>(null);
+
+  const showToast = useCallback((message: string, type: "success" | "error") => {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 3000);
+  }, []);
+
   const handleNewItemConfirm = useCallback(async (name: string) => {
     if (!currentPath || !pendingNew) return;
     const cmd = pendingNew === "folder" ? "create_directory" : "create_file";
@@ -170,7 +185,7 @@ function App() {
 
   const [jumpTargets, setJumpTargets] = useState<Record<string, string>>({});
   const [operationBindings, setOperationBindings] =
-    useState<OperationKeybindings>({ delete: "cmd+backspace", copy: "cmd+c", cut: "cmd+x", paste: "cmd+v", quick_look: "space", rename: "cmd+r", favorites: "cmd+g", context_menu: "cmd+j", new_folder: "cmd+shift+n", new_file: "cmd+n", history: "cmd+y", copy_path: "cmd+p", grid_mode_toggle: "tab", fuzzy_finder: "cmd+shift+f", inline_search: "cmd+f", open_in_terminal: "cmd+t" });
+    useState<OperationKeybindings>({ delete: "cmd+backspace", copy: "cmd+c", cut: "cmd+x", paste: "cmd+v", quick_look: "space", rename: "cmd+r", favorites: "cmd+g", context_menu: "cmd+j", new_folder: "cmd+shift+n", new_file: "cmd+n", history: "cmd+y", copy_path: "cmd+p", grid_mode_toggle: "tab", fuzzy_finder: "cmd+shift+f", inline_search: "cmd+f", open_in_terminal: "cmd+t", actions: "cmd+shift+x" });
 
   const {
     clipboard,
@@ -284,6 +299,34 @@ function App() {
     setOpenWithMenu({ isOpen: false, position: null, filePath: null });
     contextMenu.close();
   }, [contextMenu]);
+
+  // Keyboard trigger: position the Actions menu at the same spot as the context menu would appear
+  // (キーボードトリガー時は選択行の右端を基準にActionsメニューを表示する)
+  const openActionsMenuAtRow = useCallback(() => {
+    const entry = entries[selectedIndex];
+    if (!entry) return;
+    const rowEl = columnViewRef.current?.children[selectedIndex] as HTMLElement | undefined;
+    if (!rowEl) return;
+    const rect = rowEl.getBoundingClientRect();
+    setActionsMenu({ isOpen: true, position: { x: rect.right - 208 - 8, y: rect.top }, targetPath: entry.path });
+  }, [selectedIndex, entries]);
+
+  // Context menu trigger: position to the right of the context menu card
+  // (コンテキストメニュー経由時はカード右隣に配置する)
+  const openActionsMenuFromContextMenu = useCallback(() => {
+    const entry = entries[selectedIndex];
+    if (!entry || !contextMenu.position) return;
+    const pos = contextMenu.position;
+    setActionsMenu({
+      isOpen: true,
+      position: { x: pos.x + 208 + 8, y: pos.y },
+      targetPath: entry.path,
+    });
+  }, [selectedIndex, entries, contextMenu.position]);
+
+  const closeActionsMenu = useCallback(() => {
+    setActionsMenu({ isOpen: false, position: null, targetPath: null });
+  }, []);
 
   // Reload directory listing without changing path — used after delete/paste
   // (パスを変えずにディレクトリ一覧を再取得する — 削除・貼り付け後に使う)
@@ -468,6 +511,8 @@ function App() {
     isContextMenuOpen: contextMenu.isOpen,
     onOpenWith: handleOpenWith,
     isOpenWithOpen: openWithMenu.isOpen,
+    onOpenActionsMenu: openActionsMenuAtRow,
+    isActionsMenuOpen: actionsMenu.isOpen,
     onCreateFolder: () => setPendingNew("folder"),
     onCreateFile: () => setPendingNew("file"),
     isNewItemOpen: pendingNew !== null,
@@ -666,6 +711,7 @@ function App() {
         onClose={contextMenu.close}
         hasPaste={clipboard.length > 0}
         isOpenWithOpen={openWithMenu.isOpen}
+        isActionsOpen={actionsMenu.isOpen}
         operationBindings={operationBindings}
         onOpen={() => {
           const entry = entries[selectedIndex];
@@ -676,6 +722,7 @@ function App() {
           contextMenu.close();
         }}
         onOpenWith={handleOpenWithFromContextMenu}
+        onActions={openActionsMenuFromContextMenu}
         onRename={() => {
           const entry = entries[selectedIndex];
           if (entry) setPendingRename(entry);
@@ -709,6 +756,28 @@ function App() {
           if (fp) await invoke("open_file_with_app", { path: fp, appPath }).catch(console.error);
         }}
       />
+      <ActionsMenu
+        isOpen={actionsMenu.isOpen}
+        position={actionsMenu.position}
+        targetPath={actionsMenu.targetPath}
+        onClose={closeActionsMenu}
+        onActionComplete={(msg) => showToast(msg, "success")}
+        onActionError={(msg) => showToast(msg, "error")}
+      />
+      {toast && (
+        // Fixed bottom-center toast, auto-dismissed after 3 seconds
+        // (3秒後に自動消去される固定位置のトースト通知)
+        <div
+          className={`fixed bottom-6 left-1/2 -translate-x-1/2 px-4 py-2 rounded-lg text-sm font-medium shadow-lg ${
+            toast.type === "success"
+              ? "bg-zinc-800 text-zinc-100 border border-zinc-600"
+              : "bg-red-900/80 text-red-100 border border-red-700"
+          }`}
+          style={{ zIndex: 100 }}
+        >
+          {toast.message}
+        </div>
+      )}
     </div>
   );
 }

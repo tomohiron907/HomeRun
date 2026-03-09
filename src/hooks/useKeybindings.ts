@@ -11,7 +11,7 @@ interface KeybindingOptions {
   openSelected: () => void;
   jumpTargets: Record<string, string>;
   jumpToDirectory: (path: string) => void;
-  operationBindings: { delete: string; copy: string; cut: string; paste: string; quick_look: string; rename: string; favorites: string; context_menu: string; new_folder: string; new_file: string; history: string; copy_path: string; grid_mode_toggle: string; fuzzy_finder: string; inline_search: string; open_in_terminal: string };
+  operationBindings: { delete: string; copy: string; cut: string; paste: string; quick_look: string; rename: string; favorites: string; context_menu: string; new_folder: string; new_file: string; history: string; copy_path: string; grid_mode_toggle: string; fuzzy_finder: string; inline_search: string; open_in_terminal: string; actions: string };
   copySelected: () => void;
   cutSelected: () => void;
   deleteSelected: () => void;
@@ -38,6 +38,8 @@ interface KeybindingOptions {
   isNewItemOpen: boolean;
   onCopyPath: () => void;
   onOpenInTerminal: () => void;
+  onOpenActionsMenu: () => void;
+  isActionsMenuOpen: boolean;
   onTogglePreviewMode: () => void;
   isPreviewMode: boolean;
   isGridMode: boolean;
@@ -102,6 +104,8 @@ export function useKeybindings({
   isNewItemOpen,
   onCopyPath,
   onOpenInTerminal,
+  onOpenActionsMenu,
+  isActionsMenuOpen,
   onTogglePreviewMode,
   isPreviewMode,
   isGridMode,
@@ -146,6 +150,10 @@ export function useKeybindings({
       // All navigation is disabled while the Open With menu is open (its own handler takes over)
       // (Open Withメニューが開いている間は自身のハンドラに委ねてここでは何もしない)
       if (isOpenWithOpen) return;
+
+      // All navigation is disabled while the Actions menu is open (its own handler takes over)
+      // (Actionsメニューが開いている間は自身のハンドラに委ねてここでは何もしない)
+      if (isActionsMenuOpen) return;
 
       // Config-driven shortcut to open inline search (filter within the current directory)
       // (設定可能なキーでカレントディレクトリのインライン検索を開く)
@@ -222,6 +230,14 @@ export function useKeybindings({
       if (matchesKeybinding(e, operationBindings.context_menu)) {
         e.preventDefault();
         onOpenContextMenu();
+        return;
+      }
+
+      // Config-driven keybinding to open the Actions menu directly (default: Cmd+Shift+X)
+      // (設定可能なキーでActionsメニューを直接開く、デフォルトはCmd+Shift+X)
+      if (matchesKeybinding(e, operationBindings.actions)) {
+        e.preventDefault();
+        onOpenActionsMenu();
         return;
       }
 
@@ -483,6 +499,8 @@ export function useKeybindings({
     isNewItemOpen,
     onCopyPath,
     onOpenInTerminal,
+    onOpenActionsMenu,
+    isActionsMenuOpen,
     onTogglePreviewMode,
     isPreviewMode,
     isGridMode,

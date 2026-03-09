@@ -18,9 +18,11 @@ interface ContextMenuProps {
   onClose: () => void;
   hasPaste: boolean;
   isOpenWithOpen: boolean;
+  isActionsOpen: boolean;
   operationBindings: OperationBindings;
   onOpen: () => void;
   onOpenWith: () => void;
+  onActions: () => void;
   onRename: () => void;
   onCopy: () => void;
   onCopyPath: () => void;
@@ -77,9 +79,11 @@ export default function ContextMenu({
   onClose,
   hasPaste,
   isOpenWithOpen,
+  isActionsOpen,
   operationBindings,
   onOpen,
   onOpenWith,
+  onActions,
   onRename,
   onCopy,
   onCopyPath,
@@ -108,6 +112,7 @@ export default function ContextMenu({
     // submenu flag prevents this item from closing the menu — it opens a child card instead
     // (submenuフラグでこのアイテムが親メニューを閉じないようにする)
     { label: "Open With", hint: "▶", action: onOpenWith, submenu: true },
+    { label: "Actions", hint: "▶", action: onActions, submenu: true },
     { label: "Rename", hint: formatBinding(operationBindings.rename), action: onRename },
     { label: "Copy", hint: formatBinding(operationBindings.copy), action: onCopy },
     { label: "Copy Path", hint: formatBinding(operationBindings.copy_path), action: onCopyPath },
@@ -128,11 +133,11 @@ export default function ContextMenu({
     if (!isOpen) return;
 
     function handleKeyDown(e: KeyboardEvent) {
-      // Defer all key handling to the OpenWith submenu while it is open;
-      // its handler was registered later but fires after ours due to capture order,
+      // Defer all key handling to the OpenWith or Actions submenu while it is open;
+      // their handlers fire after ours due to capture order,
       // so we must explicitly skip here to avoid double-processing
-      // (OpenWithが開いている間はそちらのハンドラに委ねるため早期リターンする)
-      if (isOpenWithOpen) return;
+      // (OpenWithまたはActionsが開いている間はそちらのハンドラに委ねるため早期リターンする)
+      if (isOpenWithOpen || isActionsOpen) return;
 
       switch (e.key) {
         case "Escape":
@@ -183,7 +188,7 @@ export default function ContextMenu({
     return () => document.removeEventListener("keydown", handleKeyDown, { capture: true });
   // items array changes when hasPaste changes, so include hasPaste in deps
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, isOpenWithOpen, selectedIndex, onClose, hasPaste, onOpen, onOpenWith, onRename, onCopy, onCopyPath, onOpenInTerminal, onPaste, onNewFolder, onNewFile, onTrash]);
+  }, [isOpen, isOpenWithOpen, isActionsOpen, selectedIndex, onClose, hasPaste, onOpen, onOpenWith, onActions, onRename, onCopy, onCopyPath, onOpenInTerminal, onPaste, onNewFolder, onNewFile, onTrash]);
 
   if (!isOpen || !position) return null;
 
