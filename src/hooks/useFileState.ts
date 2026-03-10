@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import type { FileEntry } from "../types";
 
 // Fire-and-forget helper so callers don't need to handle the Promise
@@ -21,6 +22,9 @@ export function useFileState() {
     try {
       const result = await invoke<FileEntry[]>("list_dir", { path });
       setEntries(result);
+      // Best-effort: watch errors don't affect the already-correct listing.
+      // (watchエラーはUIに影響しないのでbest-effortで呼ぶ)
+      invoke("set_watch_dir", { path }).catch(console.error);
       // When going up, restore cursor to the directory we came from instead of top
       if (focusName) {
         const idx = result.findIndex((e) => e.name === focusName);
@@ -63,6 +67,26 @@ export function useFileState() {
       })
       .catch(() => setParentEntries([]));
   }, [currentPath]);
+
+  // Reload the directory when an external app modifies it.
+  // The payload check prevents stale events from a previous directory's watcher
+  // from triggering a reload of the new directory.
+  // (外部アプリの変更を検知して再取得。payloadチェックで古いwatcherのイベントを除外する)
+  useEffect(() => {
+    if (!currentPath) return;
+
+    let unlisten: (() => void) | undefined;
+
+    listen<string>("dir-changed", (event) => {
+      if (event.payload === currentPath) {
+        void loadDir(currentPath, entries[selectedIndex]?.name);
+      }
+    }).then((fn) => {
+      unlisten = fn;
+    });
+
+    return () => unlisten?.();
+  }, [currentPath, loadDir, entries, selectedIndex]);
 
   // Start in the user's home directory instead of "/" for a friendlier default
   useEffect(() => {

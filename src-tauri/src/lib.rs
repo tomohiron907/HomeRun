@@ -3,6 +3,7 @@ mod commands;
 mod config;
 mod frecency;
 mod fs_ops;
+mod fs_watcher;
 mod macos_apps;
 mod macos_icon;
 mod macos_preview;
@@ -41,6 +42,10 @@ pub fn run() {
             // Register an empty search index; the frontend populates it on first open
             // (空のインデックスを登録しておき、フロントエンドが初回オープン時に構築する)
             app.manage(std::sync::Mutex::new(crate::search_index::SearchIndex::new()));
+
+            // Register an empty watcher slot; set_watch_dir replaces it on each navigation.
+            // (空スロットを登録しておき、ナビゲーションのたびにset_watch_dirが差し替える)
+            app.manage(crate::fs_watcher::WatcherState::new());
 
             let window = app.get_webview_window("main").unwrap();
 
@@ -168,6 +173,7 @@ pub fn run() {
             commands::open_in_terminal,
             commands::list_actions,
             commands::run_action,
+            commands::set_watch_dir,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

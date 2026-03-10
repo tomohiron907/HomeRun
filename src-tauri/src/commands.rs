@@ -951,3 +951,52 @@ fn copy_dir_recursive(src: &std::path::Path, dest: &std::path::Path) -> Result<(
     }
     Ok(())
 }
+
+#[tauri::command]
+pub fn set_watch_dir(
+    path: String,
+    watcher: tauri::State<'_, crate::fs_watcher::WatcherState>,
+    app: tauri::AppHandle,
+) -> Result<(), String> {
+    use notify_debouncer_mini::notify::RecursiveMode;
+    use notify_debouncer_mini::new_debouncer;
+    use std::time::Duration;
+
+    use tauri::Emitter;
+
+    // Clone path into the closure so the frontend can validate the event
+    // matches the currently-viewed directory, discarding stale events from old watchers.
+    // (フロントエンドが古いwatcherからの古いイベントを除外できるようpathをpayloadに含める)
+    let path_for_emit = path.clone();
+    let app_handle = app.clone();
+
+    // 300 ms debounce absorbs bursts from batch copies and editor write-then-rename patterns.
+    // (300msでバッチコピーやエディタの書き込み→リネームによる連続イベントを吸収する)
+    let mut debouncer = new_debouncer(
+        Duration::from_millis(300),
+        move |result: notify_debouncer_mini::DebounceEventResult| {
+            if result.is_ok() {
+                app_handle.emit("dir-changed", &path_for_emit).ok();
+            }
+            // Silently ignore watcher errors — they are transient (volume unmounted,
+            // permission revoked) and must not surface as UI errors.
+            // (ウォッチャーエラーはUIに出さない。一時的なものなのでサイレントに無視する)
+        },
+    )
+    .map_err(|e| e.to_string())?;
+
+    // NonRecursive: only watch the flat directory listing currently shown.
+    // Recursive would fire for every descendant change, producing unnecessary noise.
+    // (表示中のフラットなリストのみ監視する。再帰的だと不要なノイズが増える)
+    debouncer
+        .watcher()
+        .watch(std::path::Path::new(&path), RecursiveMode::NonRecursive)
+        .map_err(|e| e.to_string())?;
+
+    // Replace the previous watcher — dropping the old Debouncer releases its OS handle.
+    // The Mutex is held only for the swap, not across any I/O.
+    // (古いDebouncer dropでOSハンドルが解放される。MutexはswapのみでI/O中は保持しない)
+    *watcher.0.lock().map_err(|e| e.to_string())? = Some(debouncer);
+
+    Ok(())
+}
