@@ -12,7 +12,7 @@ const pendingPreviews = new Set<string>();
 
 const PREVIEWABLE = new Set([
   "jpg", "jpeg", "png", "gif", "webp", "bmp",
-  "tiff", "tif", "heic", "heif", "ico", "pdf",
+  "tiff", "tif", "heic", "heif", "ico", "pdf", "svg",
 ]);
 
 export function isPreviewable(entry: FileEntry): boolean {

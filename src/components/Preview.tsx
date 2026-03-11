@@ -52,7 +52,13 @@ export default function Preview({ entry, className, icons, isPreviewMode }: Prop
     return (
       <div className={`${className ?? "w-64"} border-l border-zinc-700/50 flex flex-col overflow-hidden`}>
         {previewUrl ? (
-          <img src={previewUrl} alt="" aria-hidden className="flex-1 object-contain p-4 min-h-0" />
+          entry.extension.toLowerCase() === "svg" ? (
+            <div className="flex-1 bg-white flex items-center justify-center min-h-0 p-4">
+              <img src={previewUrl} alt="" aria-hidden className="max-w-full max-h-full object-contain" />
+            </div>
+          ) : (
+            <img src={previewUrl} alt="" aria-hidden className="flex-1 object-contain p-4 min-h-0" />
+          )
         ) : textContent !== null ? (
           <pre className="flex-1 overflow-auto p-4 text-xs text-zinc-300 font-mono whitespace-pre-wrap break-words min-h-0">
             {textContent}
@@ -76,7 +82,13 @@ export default function Preview({ entry, className, icons, isPreviewMode }: Prop
           if (previewUrl) {
             // Show actual file thumbnail instead of the generic type icon
             // (ファイルタイプの汎用アイコンではなく実際のサムネイルを表示する)
-            return <img src={previewUrl} alt="" aria-hidden className="w-full max-h-64 object-contain rounded" />;
+            return entry.extension.toLowerCase() === "svg" ? (
+              <div className="w-full max-h-64 bg-white rounded flex items-center justify-center">
+                <img src={previewUrl} alt="" aria-hidden className="w-full max-h-64 object-contain rounded" />
+              </div>
+            ) : (
+              <img src={previewUrl} alt="" aria-hidden className="w-full max-h-64 object-contain rounded" />
+            );
           }
           const url = icons?.get(cacheKeyFor(entry));
           return url ? (

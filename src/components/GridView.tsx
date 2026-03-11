@@ -255,7 +255,13 @@ const GridView = forwardRef<HTMLDivElement, Props>(function GridView({
               style={isCutHidden ? { display: "none" } : undefined}
             >
               {thumbnailUrl ? (
-                <img src={thumbnailUrl} alt="" aria-hidden className="w-24 h-24 object-contain shrink-0 rounded" />
+                entry.extension.toLowerCase() === "svg" ? (
+                  <div className="w-24 h-24 bg-white rounded shrink-0 flex items-center justify-center">
+                    <img src={thumbnailUrl} alt="" aria-hidden className="w-full h-full object-contain rounded" />
+                  </div>
+                ) : (
+                  <img src={thumbnailUrl} alt="" aria-hidden className="w-24 h-24 object-contain shrink-0 rounded" />
+                )
               ) : iconUrl ? (
                 <img src={iconUrl} alt="" aria-hidden className="w-24 h-24 object-contain shrink-0" />
               ) : (

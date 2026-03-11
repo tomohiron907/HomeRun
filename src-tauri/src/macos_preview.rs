@@ -19,6 +19,19 @@ pub fn thumbnail_for_path(path: &str, max_size: f64) -> Result<String, String> {
         return Err("File too large for preview".into());
     }
 
+    // SVG is XML text; return it as a data URL so the browser renders it natively.
+    // NSImage does not reliably handle SVG, so we skip it entirely.
+    // (NSImageはSVGを扱えないため、ブラウザのネイティブレンダリングにフォールバックする)
+    let lower = path.to_lowercase();
+    if lower.ends_with(".svg") {
+        if file_size > 10 * 1024 * 1024 {
+            return Err("SVG file too large for preview".into());
+        }
+        let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+        let b64 = base64::engine::general_purpose::STANDARD.encode(&bytes);
+        return Ok(format!("data:image/svg+xml;base64,{}", b64));
+    }
+
     let ns_path = NSString::from_str(path);
 
     // initWithContentsOfFile reads actual pixel data, unlike NSWorkspace::iconForFile
