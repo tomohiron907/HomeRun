@@ -564,7 +564,13 @@ function App() {
             entries={parentEntries}
             selectedIndex={parentSelectedIndex}
             onSelect={() => { }}
-            onNavigate={(entry) => { if (entry.is_dir) navigate(entry.path); }}
+            onNavigate={(entry) => {
+              if (!entry.is_dir) return;
+              // Clicking the current directory's own entry in the parent column goes up instead of reloading
+              // (親カラムで現在ディレクトリのエントリをクリックした場合は上の階層へ移動する)
+              if (entry.path === currentPath) goUp();
+              else navigate(entry.path);
+            }}
             isLoading={false}
             icons={icons}
           />
