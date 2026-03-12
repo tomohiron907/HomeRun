@@ -66,6 +66,7 @@ const GridView = forwardRef<HTMLDivElement, Props>(function GridView({
   const thumbnails = useBatchFilePreview(entries, 160);
 
   const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
 
   const [animatingPath, setAnimatingPath] = useState<string | null>(null);
   const [animationType, setAnimationType] = useState<"copy" | "cut" | null>(null);
@@ -176,6 +177,7 @@ const GridView = forwardRef<HTMLDivElement, Props>(function GridView({
         dragStarted = true;
         cleanup();
         setDraggingIndex(index);
+        setHoveredIndex(null);
         invoke<string>("get_drag_icon_path", { path: entry.path })
           .then((iconPath) => startDrag({ item: [entry.path], icon: iconPath }))
           .catch((err) => console.error("Drag failed:", err))
@@ -239,8 +241,10 @@ const GridView = forwardRef<HTMLDivElement, Props>(function GridView({
             <div
               ref={isSelected ? selectedRef : null}
               onMouseDown={(e) => handleMouseDown(e, entry, index)}
-              onClick={() => onSelect(index)}
-              onDoubleClick={() => onNavigate(entry)}
+              onMouseEnter={() => setHoveredIndex(index)}
+              onMouseLeave={() => setHoveredIndex(null)}
+              onClick={() => entry.is_dir ? onNavigate(entry) : onSelect(index)}
+              onDoubleClick={() => { if (!entry.is_dir) onNavigate(entry); }}
               onContextMenu={(e) => {
                 e.preventDefault();
                 onSelect(index);
@@ -248,7 +252,7 @@ const GridView = forwardRef<HTMLDivElement, Props>(function GridView({
               }}
               className={`flex flex-col items-center gap-1 p-2 rounded-lg cursor-pointer
                 ${draggingIndex === index ? "opacity-40" : ""}
-                ${isSelected ? "bg-blue-600/80 text-white" : "hover:bg-zinc-800/40"}
+                ${isSelected ? "bg-blue-600/80 text-white" : hoveredIndex === index && draggingIndex === null ? "bg-zinc-700/30" : ""}
                 ${isCut ? "opacity-30" : ""}
                 ${isDimmed ? "opacity-30 pointer-events-none" : ""}
                 ${animClass}`}

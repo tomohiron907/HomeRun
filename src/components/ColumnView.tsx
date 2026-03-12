@@ -67,6 +67,7 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
   const selectedRef = useRef<HTMLDivElement>(null);
   const prevEntriesRef = useRef(entries);
   const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
 
   // Track which entry paths are currently animating and their animation type
   // (アニメーション中のエントリパスとタイプを追跡し、CSSクラスを切り替える)
@@ -145,6 +146,7 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
         dragStarted = true;
         cleanup();
         setDraggingIndex(index);
+        setHoveredIndex(null);
 
         // Get a 16×16 OS icon saved to temp, then start native drag
         // (16×16のOSアイコンを一時ファイルに取得してからネイティブドラッグを開始する)
@@ -229,11 +231,13 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
               onMouseDown={(e) => handleMouseDown(e, entry, index)}
               className={`flex items-center px-3 gap-2 text-sm cursor-pointer ${draggingIndex === index ? "opacity-40" : ""} ${isSelected
                 ? selectedBg
-                : "text-zinc-300 hover:bg-zinc-800/40"
+                : `text-zinc-300 ${hoveredIndex === index && draggingIndex === null ? "bg-zinc-700/30" : ""}`
                 } ${animClass} ${isCutHidden ? "" : "py-1"} ${isDimmed ? "opacity-30 pointer-events-none" : ""}`}
               style={isCutHidden ? { height: 0, opacity: 0, padding: 0, overflow: "hidden", transition: "height 0.3s, opacity 0.3s, padding 0.3s" } : undefined}
-              onClick={() => onSelect(index)}
-              onDoubleClick={() => onNavigate(entry)}
+              onMouseEnter={() => setHoveredIndex(index)}
+              onMouseLeave={() => setHoveredIndex(null)}
+              onClick={() => entry.is_dir ? onNavigate(entry) : onSelect(index)}
+              onDoubleClick={() => { if (!entry.is_dir) onNavigate(entry); }}
               onContextMenu={(e) => {
                 e.preventDefault();
                 // Select the right-clicked item so context actions target the correct entry
