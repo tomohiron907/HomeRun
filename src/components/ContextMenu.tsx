@@ -10,6 +10,7 @@ interface OperationBindings {
   new_folder: string;
   new_file: string;
   open_in_terminal: string;
+  airdrop: string;
 }
 
 interface ContextMenuProps {
@@ -27,6 +28,7 @@ interface ContextMenuProps {
   onCopy: () => void;
   onCopyPath: () => void;
   onOpenInTerminal: () => void;
+  onAirDrop: () => void;
   onPaste: () => void;
   onNewFolder: () => void;
   onNewFile: () => void;
@@ -88,6 +90,7 @@ export default function ContextMenu({
   onCopy,
   onCopyPath,
   onOpenInTerminal,
+  onAirDrop,
   onPaste,
   onNewFolder,
   onNewFile,
@@ -117,6 +120,7 @@ export default function ContextMenu({
     { label: "Copy", hint: formatBinding(operationBindings.copy), action: onCopy },
     { label: "Copy Path", hint: formatBinding(operationBindings.copy_path), action: onCopyPath },
     { label: "Open in Terminal", hint: formatBinding(operationBindings.open_in_terminal), action: onOpenInTerminal },
+    { label: "Share via AirDrop", hint: formatBinding(operationBindings.airdrop), action: onAirDrop },
     ...(hasPaste ? [{ label: "Paste", hint: formatBinding(operationBindings.paste), action: onPaste }] : []),
     { label: "New Folder", hint: formatBinding(operationBindings.new_folder), action: onNewFolder },
     { label: "New File", hint: formatBinding(operationBindings.new_file), action: onNewFile },
@@ -188,7 +192,7 @@ export default function ContextMenu({
     return () => document.removeEventListener("keydown", handleKeyDown, { capture: true });
   // items array changes when hasPaste changes, so include hasPaste in deps
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, isOpenWithOpen, isActionsOpen, selectedIndex, onClose, hasPaste, onOpen, onOpenWith, onActions, onRename, onCopy, onCopyPath, onOpenInTerminal, onPaste, onNewFolder, onNewFile, onTrash]);
+  }, [isOpen, isOpenWithOpen, isActionsOpen, selectedIndex, onClose, hasPaste, onOpen, onOpenWith, onActions, onRename, onCopy, onCopyPath, onOpenInTerminal, onAirDrop, onPaste, onNewFolder, onNewFile, onTrash]);
 
   if (!isOpen || !position) return null;
 

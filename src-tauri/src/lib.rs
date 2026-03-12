@@ -171,6 +171,7 @@ pub fn run() {
             commands::exit_grid_window,
             commands::read_text_file,
             commands::open_in_terminal,
+            commands::airdrop_share,
             commands::list_actions,
             commands::run_action,
             commands::set_watch_dir,

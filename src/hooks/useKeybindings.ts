@@ -11,7 +11,7 @@ interface KeybindingOptions {
   openSelected: () => void;
   jumpTargets: Record<string, string>;
   jumpToDirectory: (path: string) => void;
-  operationBindings: { delete: string; copy: string; cut: string; paste: string; quick_look: string; rename: string; favorites: string; context_menu: string; new_folder: string; new_file: string; history: string; copy_path: string; grid_mode_toggle: string; fuzzy_finder: string; inline_search: string; open_in_terminal: string; actions: string };
+  operationBindings: { delete: string; copy: string; cut: string; paste: string; quick_look: string; rename: string; favorites: string; context_menu: string; new_folder: string; new_file: string; history: string; copy_path: string; grid_mode_toggle: string; fuzzy_finder: string; inline_search: string; open_in_terminal: string; actions: string; airdrop: string };
   copySelected: () => void;
   cutSelected: () => void;
   deleteSelected: () => void;
@@ -38,6 +38,7 @@ interface KeybindingOptions {
   isNewItemOpen: boolean;
   onCopyPath: () => void;
   onOpenInTerminal: () => void;
+  onAirDrop: () => void;
   onOpenActionsMenu: () => void;
   isActionsMenuOpen: boolean;
   onTogglePreviewMode: () => void;
@@ -104,6 +105,7 @@ export function useKeybindings({
   isNewItemOpen,
   onCopyPath,
   onOpenInTerminal,
+  onAirDrop,
   onOpenActionsMenu,
   isActionsMenuOpen,
   onTogglePreviewMode,
@@ -222,6 +224,14 @@ export function useKeybindings({
       if (matchesKeybinding(e, operationBindings.open_in_terminal)) {
         e.preventDefault();
         onOpenInTerminal();
+        return;
+      }
+
+      // Config-driven keybinding to share the selected item via AirDrop (default: Cmd+I)
+      // (設定可能なキーでAirDrop共有を開始する、デフォルトはCmd+I)
+      if (matchesKeybinding(e, operationBindings.airdrop)) {
+        e.preventDefault();
+        onAirDrop();
         return;
       }
 
@@ -499,6 +509,7 @@ export function useKeybindings({
     isNewItemOpen,
     onCopyPath,
     onOpenInTerminal,
+    onAirDrop,
     onOpenActionsMenu,
     isActionsMenuOpen,
     onTogglePreviewMode,

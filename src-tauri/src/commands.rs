@@ -26,6 +26,7 @@ pub struct OperationKeybindingsDto {
     pub inline_search: String,
     pub open_in_terminal: String,
     pub actions: String,
+    pub airdrop: String,
 }
 
 #[derive(Serialize)]
@@ -208,6 +209,7 @@ pub fn get_operation_keybindings() -> OperationKeybindingsDto {
         inline_search: kb.inline_search,
         open_in_terminal: kb.open_in_terminal,
         actions: kb.actions,
+        airdrop: kb.airdrop,
     }
 }
 
@@ -317,6 +319,37 @@ end tell"#
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+// NSSharingService.performWithItems: must run on the main thread — it creates a UI panel
+// anchored to the app's event loop. osascript runs in a separate process with no window
+// context, so the panel never appears. run_on_main_thread dispatches into the Tauri event loop.
+// (performWithItems:はUIパネルを生成するためメインスレッドで呼ぶ必要がある。
+//  osascriptは別プロセスでウィンドウコンテキストがないためパネルが表示されない)
+#[tauri::command]
+pub fn airdrop_share(path: String, app: tauri::AppHandle) -> Result<(), String> {
+    app.run_on_main_thread(move || {
+        #[cfg(target_os = "macos")]
+        unsafe {
+            use objc2::msg_send;
+            use objc2_app_kit::NSSharingService;
+            use objc2_foundation::{NSArray, NSString, NSURL};
+
+            let ns_path = NSString::from_str(&path);
+            let url = NSURL::fileURLWithPath(&ns_path);
+            let service_name = NSString::from_str("com.apple.share.AirDrop.send");
+
+            if let Some(service) = NSSharingService::sharingServiceNamed(&service_name) {
+                // Pass NSArray<NSURL> via msg_send! — Objective-C type parameters are
+                // erased at runtime so NSArray<NSURL> is accepted where NSArray<id> is expected
+                // (型パラメータはランタイムで消えるためNSArray<NSURL>をそのまま渡せる)
+                let url_arr = [url];
+                let items = NSArray::from_retained_slice(&url_arr);
+                let _: () = msg_send![&*service, performWithItems: &*items];
+            }
+        }
+    })
+    .map_err(|e| e.to_string())
 }
 
 // Use trash crate for safe deletion — sends to OS recycle bin instead of permanent removal

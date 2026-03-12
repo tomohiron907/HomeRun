@@ -46,6 +46,7 @@ interface OperationKeybindings {
   inline_search: string;
   open_in_terminal: string;
   actions: string;
+  airdrop: string;
 }
 
 function App() {
@@ -183,9 +184,15 @@ function App() {
     invoke("open_in_terminal", { path: targetPath }).catch(console.error);
   }, [entries, selectedIndex, currentPath]);
 
+  const handleAirDrop = useCallback(() => {
+    const entry = entries[selectedIndex];
+    if (!entry) return;
+    invoke("airdrop_share", { path: entry.path }).catch(console.error);
+  }, [entries, selectedIndex]);
+
   const [jumpTargets, setJumpTargets] = useState<Record<string, string>>({});
   const [operationBindings, setOperationBindings] =
-    useState<OperationKeybindings>({ delete: "cmd+backspace", copy: "cmd+c", cut: "cmd+x", paste: "cmd+v", quick_look: "space", rename: "cmd+r", favorites: "cmd+g", context_menu: "cmd+j", new_folder: "cmd+shift+n", new_file: "cmd+n", history: "cmd+y", copy_path: "cmd+p", grid_mode_toggle: "tab", fuzzy_finder: "cmd+shift+f", inline_search: "cmd+f", open_in_terminal: "cmd+t", actions: "cmd+shift+x" });
+    useState<OperationKeybindings>({ delete: "cmd+backspace", copy: "cmd+c", cut: "cmd+x", paste: "cmd+v", quick_look: "space", rename: "cmd+r", favorites: "cmd+g", context_menu: "cmd+j", new_folder: "cmd+shift+n", new_file: "cmd+n", history: "cmd+y", copy_path: "cmd+p", grid_mode_toggle: "tab", fuzzy_finder: "cmd+shift+f", inline_search: "cmd+f", open_in_terminal: "cmd+t", actions: "cmd+shift+x", airdrop: "cmd+i" });
 
   const {
     clipboard,
@@ -507,6 +514,7 @@ function App() {
     isRenameOpen: pendingRename !== null,
     onCopyPath: handleCopyPath,
     onOpenInTerminal: handleOpenInTerminal,
+    onAirDrop: handleAirDrop,
     onOpenContextMenu: openContextMenuAtRow,
     isContextMenuOpen: contextMenu.isOpen,
     onOpenWith: handleOpenWith,
@@ -731,6 +739,7 @@ function App() {
         onCopy={() => { handleCopySelected(); contextMenu.close(); }}
         onCopyPath={() => { handleCopyPath(); contextMenu.close(); }}
         onOpenInTerminal={() => { handleOpenInTerminal(); contextMenu.close(); }}
+        onAirDrop={() => { handleAirDrop(); contextMenu.close(); }}
         onPaste={() => { handlePasteToDir(); contextMenu.close(); }}
         onNewFolder={() => { setPendingNew("folder"); contextMenu.close(); }}
         onNewFile={() => { setPendingNew("file"); contextMenu.close(); }}
