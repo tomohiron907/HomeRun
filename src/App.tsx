@@ -508,6 +508,7 @@ function App() {
     onOpenInlineSearch: inlineSearch.open,
     isInlineSearchOpen: inlineSearch.isOpen,
     isInlineSearchConfirmed: inlineSearch.isConfirmed,
+    inlineSearchDisplayIndices: inlineSearch.isOpen ? inlineSearch.displayIndices : undefined,
     onOpenFavoritesPopup: favoritesPopup.open,
     isFavoritesPopupOpen: favoritesPopup.isOpen,
     onOpenHistoryPopup: historyPopup.open,
@@ -647,6 +648,7 @@ function App() {
               onNewItemConfirm={handleNewItemConfirm}
               onNewItemCancel={() => setPendingNew(null)}
               matchingPaths={matchingPaths}
+              sortMatchesFirst={inlineSearch.isOpen && inlineSearch.query.length > 0}
             />
             <Preview
               entry={selectedEntry}

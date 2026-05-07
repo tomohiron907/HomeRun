@@ -66,12 +66,19 @@ export default function InlineSearchBar({
         case "Enter":
           e.preventDefault();
           e.stopPropagation();
-          if (e.shiftKey) {
-            onNavigatePrev();
+          if (!isConfirmed) {
+            // First Enter: confirm the query without moving the cursor yet
+            // (1回目のEnterはクエリ確定のみ。カーソルはまだ動かさない)
+            onConfirm();
           } else {
-            onNavigateNext();
+            // Subsequent Enter: cycle through matches
+            // (2回目以降のEnterでマッチを順に巡る)
+            if (e.shiftKey) {
+              onNavigatePrev();
+            } else {
+              onNavigateNext();
+            }
           }
-          onConfirm();
           break;
         default:
           // Swallow Cmd+anything so system/global shortcuts don't fire while inline search is open.
@@ -94,7 +101,7 @@ export default function InlineSearchBar({
       el?.removeEventListener("compositionend", handleCompositionEnd);
       document.removeEventListener("keydown", handleKeyDown, { capture: true });
     };
-  }, [onClose, onNavigateNext, onNavigatePrev]);
+  }, [onClose, onNavigateNext, onNavigatePrev, onConfirm, isConfirmed]);
 
   const positionLabel =
     matchCount === 0

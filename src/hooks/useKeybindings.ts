@@ -24,6 +24,7 @@ interface KeybindingOptions {
   onOpenInlineSearch: () => void;
   isInlineSearchOpen: boolean;
   isInlineSearchConfirmed: boolean;
+  inlineSearchDisplayIndices?: number[];  // When set, j/k follows this display order instead of original
   onOpenFavoritesPopup: () => void;
   isFavoritesPopupOpen: boolean;
   onOpenHistoryPopup: () => void;
@@ -92,6 +93,7 @@ export function useKeybindings({
   onOpenInlineSearch,
   isInlineSearchOpen,
   isInlineSearchConfirmed,
+  inlineSearchDisplayIndices,
   onOpenFavoritesPopup,
   isFavoritesPopupOpen,
   onOpenHistoryPopup,
@@ -420,22 +422,42 @@ export function useKeybindings({
         case "J":
         case "ArrowDown": {
           e.preventDefault();
-          // Skip hidden (cut) entries when moving down
-          // (下移動時にカット済み非表示エントリをスキップする)
-          let next = selectedIndex + 1;
-          while (next < entriesCount && skipPaths?.has(entries[next]?.path)) next++;
-          if (next < entriesCount) setSelectedIndex(next);
+          if (inlineSearchDisplayIndices && inlineSearchDisplayIndices.length > 0) {
+            // Follow display order (matches-first) so j moves visually downward in the sorted list
+            // (マッチ優先ソート時はj/kが視覚的な表示順で動くようにする)
+            const pos = inlineSearchDisplayIndices.indexOf(selectedIndex);
+            const nextPos = pos === -1 ? 0 : pos + 1;
+            if (nextPos < inlineSearchDisplayIndices.length) {
+              setSelectedIndex(inlineSearchDisplayIndices[nextPos]);
+            }
+          } else {
+            // Skip hidden (cut) entries when moving down
+            // (下移動時にカット済み非表示エントリをスキップする)
+            let next = selectedIndex + 1;
+            while (next < entriesCount && skipPaths?.has(entries[next]?.path)) next++;
+            if (next < entriesCount) setSelectedIndex(next);
+          }
           break;
         }
         case "k":
         case "K":
         case "ArrowUp": {
           e.preventDefault();
-          // Skip hidden (cut) entries when moving up
-          // (上移動時にカット済み非表示エントリをスキップする)
-          let prev = selectedIndex - 1;
-          while (prev >= 0 && skipPaths?.has(entries[prev]?.path)) prev--;
-          if (prev >= 0) setSelectedIndex(prev);
+          if (inlineSearchDisplayIndices && inlineSearchDisplayIndices.length > 0) {
+            // Follow display order (matches-first) so k moves visually upward in the sorted list
+            // (マッチ優先ソート時はkが視覚的な表示順で上移動する)
+            const pos = inlineSearchDisplayIndices.indexOf(selectedIndex);
+            const prevPos = pos === -1 ? inlineSearchDisplayIndices.length - 1 : pos - 1;
+            if (prevPos >= 0) {
+              setSelectedIndex(inlineSearchDisplayIndices[prevPos]);
+            }
+          } else {
+            // Skip hidden (cut) entries when moving up
+            // (上移動時にカット済み非表示エントリをスキップする)
+            let prev = selectedIndex - 1;
+            while (prev >= 0 && skipPaths?.has(entries[prev]?.path)) prev--;
+            if (prev >= 0) setSelectedIndex(prev);
+          }
           break;
         }
         case "l":
@@ -497,6 +519,7 @@ export function useKeybindings({
     onOpenInlineSearch,
     isInlineSearchOpen,
     isInlineSearchConfirmed,
+    inlineSearchDisplayIndices,
     onOpenFavoritesPopup,
     isFavoritesPopupOpen,
     onOpenHistoryPopup,

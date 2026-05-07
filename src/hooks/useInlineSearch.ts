@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import type { FileEntry } from "../types/index";
 
 export interface UseInlineSearchReturn {
@@ -6,6 +6,7 @@ export interface UseInlineSearchReturn {
   isConfirmed: boolean;
   query: string;
   matchingIndices: number[];
+  displayIndices: number[];
   currentMatchPosition: number;
   open: () => void;
   close: () => void;
@@ -94,6 +95,19 @@ export function useInlineSearch(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entries]);
 
+  // Sorted display order: matching entries first, then non-matching, mirroring ColumnView's sortMatchesFirst layout.
+  // Used by useKeybindings so j/k follows the visual order rather than the original array order.
+  // (ColumnViewのsortMatchesFirst表示順に合わせてj/kが視覚順で動けるようにする)
+  const displayIndices = useMemo(() => {
+    if (!query || matchingIndices.length === 0) return entries.map((_, i) => i);
+    const matchingSet = new Set(matchingIndices);
+    const nonMatching = entries.reduce<number[]>((acc, _, i) => {
+      if (!matchingSet.has(i)) acc.push(i);
+      return acc;
+    }, []);
+    return [...matchingIndices, ...nonMatching];
+  }, [query, matchingIndices, entries]);
+
   const currentMatchPosition = matchingIndices.indexOf(selectedIndex);
 
   return {
@@ -101,6 +115,7 @@ export function useInlineSearch(
     isConfirmed,
     query,
     matchingIndices,
+    displayIndices,
     currentMatchPosition,
     open,
     close,

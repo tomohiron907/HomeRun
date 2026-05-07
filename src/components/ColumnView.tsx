@@ -1,4 +1,4 @@
-import { forwardRef, useCallback, useEffect, useRef, useState, Fragment } from "react";
+import { forwardRef, useCallback, useEffect, useMemo, useRef, useState, Fragment } from "react";
 import type { FileEntry } from "../types";
 import type { StagingAction } from "../hooks/useFileOperations";
 import { cacheKeyFor } from "../hooks/useFileIcons";
@@ -33,6 +33,7 @@ interface Props {
   onNewItemConfirm?: (name: string) => Promise<void>;
   onNewItemCancel?: () => void;
   matchingPaths?: Set<string> | null;  // When non-null, non-matching rows are dimmed (inline search)
+  sortMatchesFirst?: boolean;          // When true, matching rows float to the top of the list
 }
 
 function formatSize(bytes: number): string {
@@ -63,6 +64,7 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
   onNewItemConfirm,
   onNewItemCancel,
   matchingPaths,
+  sortMatchesFirst,
 }, ref) {
   const selectedRef = useRef<HTMLDivElement>(null);
   const prevEntriesRef = useRef(entries);
@@ -126,6 +128,21 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
 
     return () => clearTimeout(timer);
   }, [lastAction]);
+
+  // When sortMatchesFirst is on, float matching entries to the top; otherwise keep original order.
+  // (sortMatchesFirstが有効なとき、マッチエントリを先頭に浮かせる)
+  const displayIndices = useMemo(() => {
+    if (!sortMatchesFirst || !matchingPaths || matchingPaths.size === 0) {
+      return entries.map((_, i) => i);
+    }
+    const matching: number[] = [];
+    const nonMatching: number[] = [];
+    entries.forEach((e, i) => {
+      if (matchingPaths.has(e.path)) matching.push(i);
+      else nonMatching.push(i);
+    });
+    return [...matching, ...nonMatching];
+  }, [entries, matchingPaths, sortMatchesFirst]);
 
   // Use mousedown + mousemove to detect drag intent, distinguishing from simple clicks
   // (mousedown + mousemoveでドラッグ意図を検出し、単純クリックと区別する)
@@ -198,11 +215,12 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
     // outline-none suppresses the browser's default focus ring
     // (tabIndexでDOMフォーカスを受け取れるようにし、outline-noneでデフォルトのフォーカスリングを非表示にする)
     <div ref={ref} tabIndex={-1} className={`${flexClass ?? "flex-1"} overflow-y-auto border-r border-zinc-700/50 outline-none`}>
-      {entries.map((entry, index) => {
+      {displayIndices.map((origIdx) => {
+        const entry = entries[origIdx];
         // Suppress the highlight on the real entry when a phantom row is active below it —
         // the phantom row itself takes the cursor role visually
         // (ファントム行が直下に表示中は実エントリのハイライトを消し、ファントム行がカーソルを担う)
-        const isSelected = index === selectedIndex && !newItemType;
+        const isSelected = origIdx === selectedIndex && !newItemType;
         // Inactive columns use zinc highlight so the active column's blue stands out clearly
         const selectedBg = isActive !== false
           ? "bg-blue-600/80 text-white"
@@ -224,25 +242,26 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
         // (カット済みかつアニメーション完了のエントリを折りたたんで非表示にする)
         const isCutHidden = cutPaths?.has(entry.path) && collapsedPaths.has(entry.path);
 
+
         return (
           <Fragment key={entry.path}>
             <div
               ref={isSelected ? selectedRef : null}
-              onMouseDown={(e) => handleMouseDown(e, entry, index)}
-              className={`flex items-center px-3 gap-2 text-sm cursor-pointer ${draggingIndex === index ? "opacity-40" : ""} ${isSelected
+              onMouseDown={(e) => handleMouseDown(e, entry, origIdx)}
+              className={`flex items-center px-3 gap-2 text-sm cursor-pointer ${draggingIndex === origIdx ? "opacity-40" : ""} ${isSelected
                 ? selectedBg
-                : `text-zinc-300 ${hoveredIndex === index && draggingIndex === null ? "bg-zinc-700/30" : ""}`
+                : `text-zinc-300 ${hoveredIndex === origIdx && draggingIndex === null ? "bg-zinc-700/30" : ""}`
                 } ${animClass} ${isCutHidden ? "" : "py-1"} ${isDimmed ? "opacity-30 pointer-events-none" : ""}`}
               style={isCutHidden ? { height: 0, opacity: 0, padding: 0, overflow: "hidden", transition: "height 0.3s, opacity 0.3s, padding 0.3s" } : undefined}
-              onMouseEnter={() => setHoveredIndex(index)}
+              onMouseEnter={() => setHoveredIndex(origIdx)}
               onMouseLeave={() => setHoveredIndex(null)}
-              onClick={() => entry.is_dir ? onNavigate(entry) : onSelect(index)}
+              onClick={() => entry.is_dir ? onNavigate(entry) : onSelect(origIdx)}
               onDoubleClick={() => { if (!entry.is_dir) onNavigate(entry); }}
               onContextMenu={(e) => {
                 e.preventDefault();
                 // Select the right-clicked item so context actions target the correct entry
                 // (右クリックしたアイテムを選択状態にしてコンテキスト操作が正しいエントリを対象にする)
-                onSelect(index);
+                onSelect(origIdx);
                 onItemContextMenu?.(entry, e.clientX, e.clientY);
               }}
             >
@@ -278,7 +297,7 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
             {/* Phantom row for new folder/file — inserted directly below the cursor row.
                 Styled as selected (blue) because the cursor conceptually lives here during input.
                 (入力中はカーソルがここにあるので選択行と同じ青いスタイルを適用する) */}
-            {newItemType && newItemInsertAfterIndex === index && (
+            {newItemType && newItemInsertAfterIndex === origIdx && (
               <div className={`flex items-center px-3 gap-2 py-1 text-sm ${isActive !== false ? "bg-blue-600/80 text-white" : "bg-zinc-700/60 text-zinc-300"}`}>
                 <span className="text-base leading-none shrink-0">
                   {newItemType === "folder" ? FALLBACK_DIR : FALLBACK_FILE}
