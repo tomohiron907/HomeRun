@@ -23,6 +23,7 @@ interface KeybindingOptions {
   isFuzzyFinderOpen: boolean;
   onOpenInlineSearch: () => void;
   isInlineSearchOpen: boolean;
+  isInlineSearchConfirmed: boolean;
   onOpenFavoritesPopup: () => void;
   isFavoritesPopupOpen: boolean;
   onOpenHistoryPopup: () => void;
@@ -90,6 +91,7 @@ export function useKeybindings({
   isFuzzyFinderOpen,
   onOpenInlineSearch,
   isInlineSearchOpen,
+  isInlineSearchConfirmed,
   onOpenFavoritesPopup,
   isFavoritesPopupOpen,
   onOpenHistoryPopup,
@@ -125,9 +127,9 @@ export function useKeybindings({
       // (ファジーファインダーが開いている間はナビゲーションをすべて無効にする)
       if (isFuzzyFinderOpen) return;
 
-      // All navigation is disabled while inline search has focus (its own handler takes over)
-      // (インライン検索が開いている間は自身のハンドラに委ねてここでは何もしない)
-      if (isInlineSearchOpen) return;
+      // Navigation is disabled while inline search is in typing mode; confirmed mode allows navigation
+      // (入力中のインライン検索はすべてのナビゲーションを無効にする。確定後は通常ナビゲーションを許可する)
+      if (isInlineSearchOpen && !isInlineSearchConfirmed) return;
 
       // All navigation is disabled while the favorites popup has focus
       // (お気に入りポップアップが開いている間はナビゲーションをすべて無効にする)
@@ -494,6 +496,7 @@ export function useKeybindings({
     isFuzzyFinderOpen,
     onOpenInlineSearch,
     isInlineSearchOpen,
+    isInlineSearchConfirmed,
     onOpenFavoritesPopup,
     isFavoritesPopupOpen,
     onOpenHistoryPopup,

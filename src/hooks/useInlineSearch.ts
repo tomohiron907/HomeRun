@@ -3,11 +3,13 @@ import type { FileEntry } from "../types/index";
 
 export interface UseInlineSearchReturn {
   isOpen: boolean;
+  isConfirmed: boolean;
   query: string;
   matchingIndices: number[];
   currentMatchPosition: number;
   open: () => void;
   close: () => void;
+  confirm: () => void;
   setQuery: (q: string) => void;
   navigateNext: () => void;
   navigatePrev: () => void;
@@ -19,6 +21,7 @@ export function useInlineSearch(
   setSelectedIndex: (i: number) => void,
 ): UseInlineSearchReturn {
   const [isOpen, setIsOpen] = useState(false);
+  const [isConfirmed, setIsConfirmed] = useState(false);
   const [query, setQueryState] = useState("");
   const [matchingIndices, setMatchingIndices] = useState<number[]>([]);
 
@@ -35,19 +38,26 @@ export function useInlineSearch(
 
   const open = useCallback(() => {
     setIsOpen(true);
+    setIsConfirmed(false);
     setQueryState("");
     setMatchingIndices([]);
   }, []);
 
   const close = useCallback(() => {
     setIsOpen(false);
+    setIsConfirmed(false);
     setQueryState("");
     setMatchingIndices([]);
     // selectedIndex intentionally not reset — cursor stays at last match position
     // (Esc後もカーソルを最後のマッチ位置に残すためselectedIndexはリセットしない)
   }, []);
 
+  const confirm = useCallback(() => {
+    setIsConfirmed(true);
+  }, []);
+
   const setQuery = useCallback((q: string) => {
+    setIsConfirmed(false);
     setQueryState(q);
     const matches = computeMatches(q, entries);
     setMatchingIndices(matches);
@@ -88,11 +98,13 @@ export function useInlineSearch(
 
   return {
     isOpen,
+    isConfirmed,
     query,
     matchingIndices,
     currentMatchPosition,
     open,
     close,
+    confirm,
     setQuery,
     navigateNext,
     navigatePrev,

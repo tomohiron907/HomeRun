@@ -4,20 +4,24 @@ interface InlineSearchBarProps {
   query: string;
   matchCount: number;
   currentMatchPosition: number;
+  isConfirmed: boolean;
   onQueryChange: (q: string) => void;
   onNavigateNext: () => void;
   onNavigatePrev: () => void;
   onClose: () => void;
+  onConfirm: () => void;
 }
 
 export default function InlineSearchBar({
   query,
   matchCount,
   currentMatchPosition,
+  isConfirmed,
   onQueryChange,
   onNavigateNext,
   onNavigatePrev,
   onClose,
+  onConfirm,
 }: InlineSearchBarProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   // Track IME composition state manually because on macOS/WebKit, compositionend
@@ -31,6 +35,17 @@ export default function InlineSearchBar({
   useEffect(() => {
     requestAnimationFrame(() => inputRef.current?.focus());
   }, []);
+
+  // Blur input when confirmed so navigation keys reach useKeybindings;
+  // refocus when the user types again (isConfirmed resets to false via setQuery)
+  // (確定後はblurしてナビゲーションキーをuseKeybindingsに届ける。再入力時はfocusを戻す)
+  useEffect(() => {
+    if (isConfirmed) {
+      inputRef.current?.blur();
+    } else {
+      requestAnimationFrame(() => inputRef.current?.focus());
+    }
+  }, [isConfirmed]);
 
   // Capture navigation keys before they reach the global keybinding handler
   // (グローバルキーバインドハンドラより先にナビゲーションキーをキャプチャする)
@@ -56,6 +71,7 @@ export default function InlineSearchBar({
           } else {
             onNavigateNext();
           }
+          onConfirm();
           break;
         default:
           // Swallow Cmd+anything so system/global shortcuts don't fire while inline search is open.
@@ -111,7 +127,7 @@ export default function InlineSearchBar({
           value={query}
           onChange={(e) => onQueryChange(e.target.value)}
           placeholder="Filter in folder…"
-          className="flex-1 bg-transparent text-zinc-100 placeholder-zinc-500 text-xs outline-none min-w-0"
+          className={`flex-1 bg-transparent placeholder-zinc-500 text-xs outline-none min-w-0 transition-colors ${isConfirmed ? "text-zinc-400" : "text-zinc-100"}`}
           spellCheck={false}
         />
 

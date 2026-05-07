@@ -507,6 +507,7 @@ function App() {
     isFuzzyFinderOpen: fuzzyFinder.isOpen,
     onOpenInlineSearch: inlineSearch.open,
     isInlineSearchOpen: inlineSearch.isOpen,
+    isInlineSearchConfirmed: inlineSearch.isConfirmed,
     onOpenFavoritesPopup: favoritesPopup.open,
     isFavoritesPopupOpen: favoritesPopup.isOpen,
     onOpenHistoryPopup: historyPopup.open,
@@ -695,10 +696,12 @@ function App() {
           query={inlineSearch.query}
           matchCount={inlineSearch.matchingIndices.length}
           currentMatchPosition={inlineSearch.currentMatchPosition}
+          isConfirmed={inlineSearch.isConfirmed}
           onQueryChange={inlineSearch.setQuery}
           onNavigateNext={inlineSearch.navigateNext}
           onNavigatePrev={inlineSearch.navigatePrev}
           onClose={inlineSearch.close}
+          onConfirm={inlineSearch.confirm}
         />
       )}
       <FuzzyFinder
