@@ -68,21 +68,23 @@ export function useFileOperations() {
   // (逐次処理にしてRust側の連番リネームが並列実行で競合するのを防ぐ)
   const pasteToDir = async (
     destDir: string,
-    onSuccess: () => void
+    onSuccess: (focusName?: string) => void
   ): Promise<void> => {
     if (clipboard.length === 0) return;
     setLastAction({ type: "paste" });
     try {
+      let lastDestName: string | undefined;
       for (const { entry, operation } of clipboard) {
         const command = operation === "cut" ? "move_file" : "copy_file";
-        await invoke(command, { src: entry.path, destDir });
+        const destPath = await invoke<string>(command, { src: entry.path, destDir });
+        lastDestName = destPath.split("/").at(-1);
       }
       // Delay clipboard clear so the paste-out animation can play before items disappear
       // (ペーストアウトアニメーションが表示されてからアイテムを消すためにクリアを遅延する)
       setTimeout(() => {
         setClipboard([]); // clear after successful paste
         setLastAction(null);
-        onSuccess();
+        onSuccess(lastDestName);
       }, 350);
     } catch (err) {
       console.error("Failed to paste file:", err);

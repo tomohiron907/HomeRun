@@ -420,7 +420,7 @@ function App() {
       }
     });
 
-    pasteToDir(currentPath, reload);
+    pasteToDir(currentPath, (focusName) => navigate(currentPath, focusName));
   }, [clipboard, currentPath, pasteToDir, historyPopup.push]);
 
   useKeybindings({
