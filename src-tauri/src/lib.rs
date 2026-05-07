@@ -153,6 +153,7 @@ pub fn run() {
             commands::get_file_thumbnail,
             commands::get_operation_keybindings,
             commands::move_to_trash,
+            commands::check_paste_conflicts,
             commands::copy_file,
             commands::move_file,
             commands::build_search_index,

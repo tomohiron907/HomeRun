@@ -5,6 +5,7 @@ import ColumnView from "./components/ColumnView";
 import GridView from "./components/GridView";
 import Preview from "./components/Preview";
 import ConfirmDialog from "./components/ConfirmDialog";
+import ConflictDialog from "./components/ConflictDialog";
 import StagingArea from "./components/StagingArea";
 import FlyingClone from "./components/FlyingClone";
 import FuzzyFinder from "./components/FuzzyFinder";
@@ -199,11 +200,13 @@ function App() {
     pendingDelete,
     lastAction,
     pasteProgress,
+    conflictNames,
     copySelected,
     cutSelected,
     clearClipboard,
     removeFromClipboard,
     clearLastAction,
+    resolveConflict,
     confirmDelete,
     cancelDelete,
     executeDelete,
@@ -653,6 +656,14 @@ function App() {
           </>
         )}
       </div>
+      {conflictNames && (
+        <ConflictDialog
+          conflictNames={conflictNames}
+          onOverwrite={() => resolveConflict("overwrite")}
+          onAddNumber={() => resolveConflict("number")}
+          onCancel={() => resolveConflict("cancel")}
+        />
+      )}
       {pendingDelete && (
         <ConfirmDialog
           entry={pendingDelete}

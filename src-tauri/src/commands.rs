@@ -370,10 +370,26 @@ pub async fn move_to_trash(path: String) -> Result<(), String> {
         .map_err(|e| e.to_string())?
 }
 
+// Returns names (not full paths) of entries that would conflict in dest_dir
+// (ペースト前の軽量チェック; spawn_blocking不要でパス存在確認のみ)
+#[tauri::command]
+pub async fn check_paste_conflicts(srcs: Vec<String>, dest_dir: String) -> Vec<String> {
+    srcs.iter()
+        .filter_map(|src| {
+            let name = std::path::Path::new(src).file_name()?.to_str()?;
+            if std::path::Path::new(&dest_dir).join(name).exists() {
+                Some(name.to_string())
+            } else {
+                None
+            }
+        })
+        .collect()
+}
+
 // Returns the destination path so the frontend can refresh the exact directory and
 // select the newly-created copy (コピー先パスを返すことでフロントエンドが新しいファイルを選択できるようにする)
 #[tauri::command]
-pub async fn copy_file(src: String, dest_dir: String, app: tauri::AppHandle) -> Result<String, String> {
+pub async fn copy_file(src: String, dest_dir: String, conflict_mode: String, app: tauri::AppHandle) -> Result<String, String> {
     let app = app.clone();
     tokio::task::spawn_blocking(move || {
         use tauri::Emitter;
@@ -383,34 +399,41 @@ pub async fn copy_file(src: String, dest_dir: String, app: tauri::AppHandle) -> 
             .ok_or_else(|| "invalid source path".to_string())?;
         let mut dest = std::path::PathBuf::from(&dest_dir).join(file_name);
 
-        // Auto-rename on conflict using macOS Finder convention ("name copy.ext", "name copy 2.ext")
-        // (名前競合時はFinder形式でリネームする)
         if dest.exists() {
-            let stem = src_path
-                .file_stem()
-                .and_then(|s| s.to_str())
-                .unwrap_or("");
-            let ext = src_path
-                .extension()
-                .and_then(|s| s.to_str())
-                .unwrap_or("");
-            let mut n = 1u32;
-            loop {
-                let suffix = if n > 1 {
-                    format!(" {n}")
-                } else {
-                    String::new()
-                };
-                let candidate = if ext.is_empty() {
-                    format!("{stem} copy{suffix}")
-                } else {
-                    format!("{stem} copy{suffix}.{ext}")
-                };
-                dest = std::path::PathBuf::from(&dest_dir).join(candidate);
-                if !dest.exists() {
-                    break;
+            match conflict_mode.as_str() {
+                "overwrite" => {
+                    // Guard against same-path copy: for files File::create truncates src before reading,
+                    // for dirs remove_dir_all destroys src before copy_dir_recursive can read it
+                    // (同一パスへのコピーはファイルは0B化、ディレクトリはsrc削除後にコピー不能になる)
+                    let same = std::fs::canonicalize(src_path)
+                        .and_then(|a| std::fs::canonicalize(&dest).map(|b| a == b))
+                        .unwrap_or(false);
+                    if same {
+                        return dest.to_str()
+                            .map(|s| s.to_string())
+                            .ok_or_else(|| "path encoding error".to_string());
+                    }
+                    if dest.is_dir() {
+                        // copy_dir_recursive creates the dir itself, so remove the existing one first
+                        // (copy_dir_recursiveが新規作成するため既存ディレクトリを先に削除する)
+                        std::fs::remove_dir_all(&dest).map_err(|e| e.to_string())?;
+                    }
                 }
-                n += 1;
+                _ => {
+                    let stem = src_path.file_stem().and_then(|s| s.to_str()).unwrap_or("");
+                    let ext = src_path.extension().and_then(|s| s.to_str()).unwrap_or("");
+                    let mut n = 1u32;
+                    loop {
+                        let candidate = if ext.is_empty() {
+                            format!("{stem}-{n}")
+                        } else {
+                            format!("{stem}-{n}.{ext}")
+                        };
+                        dest = std::path::PathBuf::from(&dest_dir).join(candidate);
+                        if !dest.exists() { break; }
+                        n += 1;
+                    }
+                }
             }
         }
 
@@ -435,7 +458,7 @@ pub async fn copy_file(src: String, dest_dir: String, app: tauri::AppHandle) -> 
 // Try atomic rename first; fall back to copy+delete for cross-device moves (EXDEV)
 // (同一ファイルシステムではrenameがアトミック、クロスデバイスの場合はコピー後に元を削除)
 #[tauri::command]
-pub async fn move_file(src: String, dest_dir: String, app: tauri::AppHandle) -> Result<String, String> {
+pub async fn move_file(src: String, dest_dir: String, conflict_mode: String, app: tauri::AppHandle) -> Result<String, String> {
     let app = app.clone();
     tokio::task::spawn_blocking(move || {
         use tauri::Emitter;
@@ -445,30 +468,30 @@ pub async fn move_file(src: String, dest_dir: String, app: tauri::AppHandle) -> 
             .ok_or_else(|| "invalid source path".to_string())?;
         let mut dest = std::path::PathBuf::from(&dest_dir).join(file_name);
 
-        // Auto-rename on conflict using macOS Finder convention ("name copy.ext", "name copy 2.ext")
-        // (名前競合時はFinder形式でリネームする)
         if dest.exists() {
-            let stem = src_path
-                .file_stem()
-                .and_then(|s| s.to_str())
-                .unwrap_or("");
-            let ext = src_path
-                .extension()
-                .and_then(|s| s.to_str())
-                .unwrap_or("");
-            let mut n = 1u32;
-            loop {
-                let suffix = if n > 1 { format!(" {n}") } else { String::new() };
-                let candidate = if ext.is_empty() {
-                    format!("{stem} copy{suffix}")
-                } else {
-                    format!("{stem} copy{suffix}.{ext}")
-                };
-                dest = std::path::PathBuf::from(&dest_dir).join(candidate);
-                if !dest.exists() {
-                    break;
+            match conflict_mode.as_str() {
+                "overwrite" => {
+                    // Directory dest must be removed first since rename/copy creates it
+                    // (renameやコピーが新規作成するため既存ディレクトリを先に削除する)
+                    if dest.is_dir() {
+                        std::fs::remove_dir_all(&dest).map_err(|e| e.to_string())?;
+                    }
                 }
-                n += 1;
+                _ => {
+                    let stem = src_path.file_stem().and_then(|s| s.to_str()).unwrap_or("");
+                    let ext = src_path.extension().and_then(|s| s.to_str()).unwrap_or("");
+                    let mut n = 1u32;
+                    loop {
+                        let candidate = if ext.is_empty() {
+                            format!("{stem}-{n}")
+                        } else {
+                            format!("{stem}-{n}.{ext}")
+                        };
+                        dest = std::path::PathBuf::from(&dest_dir).join(candidate);
+                        if !dest.exists() { break; }
+                        n += 1;
+                    }
+                }
             }
         }
 

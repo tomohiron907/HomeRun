@@ -1,9 +1,10 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { FileEntry, StagingEntry } from "../types";
 
 type ProgressEntry = { done: number; total: number };
+type ConflictMode = "overwrite" | "number" | "cancel";
 
 export type StagingAction =
   | { type: "copy"; path: string }
@@ -21,6 +22,11 @@ export function useFileOperations() {
   // Per-source-path paste progress; cleared when clipboard is cleared after paste
   // (ペースト進捗をソースパスごとに保持し、クリップボードクリア時に破棄する)
   const [pasteProgress, setPasteProgress] = useState<Map<string, ProgressEntry>>(new Map());
+  // Names of conflicting items shown in the ConflictDialog; null = dialog closed
+  const [conflictNames, setConflictNames] = useState<string[] | null>(null);
+  // Stored in ref to avoid stale closure when dialog state changes
+  // (ダイアログの状態変化時にクロージャが古くならないようrefに保持する)
+  const conflictResolveRef = useRef<((mode: ConflictMode) => void) | null>(null);
 
   useEffect(() => {
     let unlisten: (() => void) | undefined;
@@ -61,6 +67,12 @@ export function useFileOperations() {
 
   const clearLastAction = () => setLastAction(null);
 
+  const resolveConflict = (mode: ConflictMode) => {
+    conflictResolveRef.current?.(mode);
+    conflictResolveRef.current = null;
+    setConflictNames(null);
+  };
+
   // Show the confirm dialog by setting pendingDelete — actual trash move happens in executeDelete
   const confirmDelete = (entry: FileEntry) => {
     setPendingDelete(entry);
@@ -83,13 +95,28 @@ export function useFileOperations() {
     }
   };
 
-  // Process entries sequentially to avoid Finder-style rename races on the Rust side
+  // Process entries sequentially to avoid rename races on the Rust side
   // (逐次処理にしてRust側の連番リネームが並列実行で競合するのを防ぐ)
   const pasteToDir = async (
     destDir: string,
     onSuccess: (focusName?: string) => void
   ): Promise<void> => {
     if (clipboard.length === 0) return;
+
+    // Check for name conflicts before starting the paste
+    // (ペースト開始前に競合を確認し、ユーザーに選択させる)
+    const srcs = clipboard.map(({ entry }) => entry.path);
+    const conflicts = await invoke<string[]>("check_paste_conflicts", { srcs, destDir });
+
+    let conflictMode: ConflictMode = "number";
+    if (conflicts.length > 0) {
+      conflictMode = await new Promise<ConflictMode>((resolve) => {
+        conflictResolveRef.current = resolve;
+        setConflictNames(conflicts);
+      });
+      if (conflictMode === "cancel") return;
+    }
+
     setLastAction({ type: "paste" });
     // Pre-initialise progress so bars appear immediately when paste starts
     // (ペースト開始時にバーがすぐ表示されるよう各エントリを事前に初期化する)
@@ -98,7 +125,7 @@ export function useFileOperations() {
       let lastDestName: string | undefined;
       for (const { entry, operation } of clipboard) {
         const command = operation === "cut" ? "move_file" : "copy_file";
-        const destPath = await invoke<string>(command, { src: entry.path, destDir });
+        const destPath = await invoke<string>(command, { src: entry.path, destDir, conflictMode });
         lastDestName = destPath.split("/").at(-1);
       }
       // Delay clipboard clear so the paste-out animation can play before items disappear
@@ -121,11 +148,13 @@ export function useFileOperations() {
     pendingDelete,
     lastAction,
     pasteProgress,
+    conflictNames,
     copySelected,
     cutSelected,
     clearClipboard,
     removeFromClipboard,
     clearLastAction,
+    resolveConflict,
     confirmDelete,
     cancelDelete,
     executeDelete,
