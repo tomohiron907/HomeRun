@@ -5,6 +5,12 @@ export default {
   theme: {
     extend: {
       zIndex: { 60: "60" },
+      keyframes: {
+        indeterminate: {
+          "0%": { transform: "translateX(-100%)" },
+          "100%": { transform: "translateX(400%)" },
+        },
+      },
     },
   },
   plugins: [],

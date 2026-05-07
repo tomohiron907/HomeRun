@@ -1,6 +1,9 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import type { FileEntry, StagingEntry } from "../types";
+
+type ProgressEntry = { done: number; total: number };
 
 export type StagingAction =
   | { type: "copy"; path: string }
@@ -15,6 +18,22 @@ export function useFileOperations() {
   // Most recent staging action — drives entry-level animations in ColumnView & StagingArea
   // (直近のステージング操作を保持し、ColumnViewやStagingAreaのアニメーションを駆動する)
   const [lastAction, setLastAction] = useState<StagingAction | null>(null);
+  // Per-source-path paste progress; cleared when clipboard is cleared after paste
+  // (ペースト進捗をソースパスごとに保持し、クリップボードクリア時に破棄する)
+  const [pasteProgress, setPasteProgress] = useState<Map<string, ProgressEntry>>(new Map());
+
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    listen<{ src: string; bytes_done: number; total_bytes: number }>(
+      "paste-progress",
+      ({ payload }) => {
+        setPasteProgress((prev) =>
+          new Map(prev).set(payload.src, { done: payload.bytes_done, total: payload.total_bytes })
+        );
+      }
+    ).then((fn) => { unlisten = fn; });
+    return () => unlisten?.();
+  }, []);
 
   // Add an entry to staging as a copy; ignore duplicate paths
   const copySelected = (entry: FileEntry) => {
@@ -72,6 +91,9 @@ export function useFileOperations() {
   ): Promise<void> => {
     if (clipboard.length === 0) return;
     setLastAction({ type: "paste" });
+    // Pre-initialise progress so bars appear immediately when paste starts
+    // (ペースト開始時にバーがすぐ表示されるよう各エントリを事前に初期化する)
+    setPasteProgress(new Map(clipboard.map(({ entry }) => [entry.path, { done: 0, total: 0 }])));
     try {
       let lastDestName: string | undefined;
       for (const { entry, operation } of clipboard) {
@@ -84,6 +106,7 @@ export function useFileOperations() {
       setTimeout(() => {
         setClipboard([]); // clear after successful paste
         setLastAction(null);
+        setPasteProgress(new Map());
         onSuccess(lastDestName);
       }, 350);
     } catch (err) {
@@ -97,6 +120,7 @@ export function useFileOperations() {
     clipboard,
     pendingDelete,
     lastAction,
+    pasteProgress,
     copySelected,
     cutSelected,
     clearClipboard,

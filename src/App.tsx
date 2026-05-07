@@ -198,6 +198,7 @@ function App() {
     clipboard,
     pendingDelete,
     lastAction,
+    pasteProgress,
     copySelected,
     cutSelected,
     clearClipboard,
@@ -675,6 +676,7 @@ function App() {
         onRemove={removeFromClipboard}
         icons={icons}
         lastAction={lastAction}
+        pasteProgress={pasteProgress}
       />
       <FlyingClone items={flyingItems} onComplete={removeFlyingItem} />
       {inlineSearch.isOpen && (

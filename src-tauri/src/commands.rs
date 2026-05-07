@@ -5,6 +5,15 @@ use serde::Serialize;
 use crate::fs_ops::{self, FileEntry};
 use crate::macos_apps::AppInfo;
 
+// ── Paste progress event ─────────────────────────────────────────────────────
+
+#[derive(Clone, serde::Serialize)]
+struct PasteProgress {
+    src: String,
+    bytes_done: u64,
+    total_bytes: u64, // 0 = directory (indeterminate marker)
+}
+
 // ── File operation types ──────────────────────────────────────────────────────
 
 #[derive(Serialize)]
@@ -364,8 +373,10 @@ pub async fn move_to_trash(path: String) -> Result<(), String> {
 // Returns the destination path so the frontend can refresh the exact directory and
 // select the newly-created copy (コピー先パスを返すことでフロントエンドが新しいファイルを選択できるようにする)
 #[tauri::command]
-pub async fn copy_file(src: String, dest_dir: String) -> Result<String, String> {
+pub async fn copy_file(src: String, dest_dir: String, app: tauri::AppHandle) -> Result<String, String> {
+    let app = app.clone();
     tokio::task::spawn_blocking(move || {
+        use tauri::Emitter;
         let src_path = std::path::Path::new(&src);
         let file_name = src_path
             .file_name()
@@ -404,9 +415,13 @@ pub async fn copy_file(src: String, dest_dir: String) -> Result<String, String> 
         }
 
         if src_path.is_dir() {
+            // total_bytes=0 signals indeterminate (directory) to the frontend
+            // (total_bytes=0でディレクトリの不確定プログレスをフロントエンドに伝える)
+            app.emit("paste-progress", PasteProgress { src: src.clone(), bytes_done: 0, total_bytes: 0 }).ok();
             copy_dir_recursive(src_path, &dest)?;
+            app.emit("paste-progress", PasteProgress { src: src.clone(), bytes_done: 1, total_bytes: 1 }).ok();
         } else {
-            std::fs::copy(src_path, &dest).map_err(|e| e.to_string())?;
+            copy_file_with_progress(src_path, &dest, &src, &app)?;
         }
 
         dest.to_str()
@@ -420,8 +435,10 @@ pub async fn copy_file(src: String, dest_dir: String) -> Result<String, String> 
 // Try atomic rename first; fall back to copy+delete for cross-device moves (EXDEV)
 // (同一ファイルシステムではrenameがアトミック、クロスデバイスの場合はコピー後に元を削除)
 #[tauri::command]
-pub async fn move_file(src: String, dest_dir: String) -> Result<String, String> {
+pub async fn move_file(src: String, dest_dir: String, app: tauri::AppHandle) -> Result<String, String> {
+    let app = app.clone();
     tokio::task::spawn_blocking(move || {
+        use tauri::Emitter;
         let src_path = std::path::Path::new(&src);
         let file_name = src_path
             .file_name()
@@ -457,14 +474,18 @@ pub async fn move_file(src: String, dest_dir: String) -> Result<String, String> 
 
         // rename is preferred (atomic, instant on same volume); copy+delete handles cross-volume
         // (renameは同一ボリューム内でアトミック; クロスボリュームはコピー後に元を削除)
-        if std::fs::rename(src_path, &dest).is_err() {
-            if src_path.is_dir() {
-                copy_dir_recursive(src_path, &dest)?;
-                std::fs::remove_dir_all(src_path).map_err(|e| e.to_string())?;
-            } else {
-                std::fs::copy(src_path, &dest).map_err(|e| e.to_string())?;
-                std::fs::remove_file(src_path).map_err(|e| e.to_string())?;
-            }
+        if std::fs::rename(src_path, &dest).is_ok() {
+            // Instant rename — emit 100% so the frontend progress bar completes
+            // (rename成功時はフロントエンドのプログレスバーを即座に完了させる)
+            app.emit("paste-progress", PasteProgress { src: src.clone(), bytes_done: 1, total_bytes: 1 }).ok();
+        } else if src_path.is_dir() {
+            app.emit("paste-progress", PasteProgress { src: src.clone(), bytes_done: 0, total_bytes: 0 }).ok();
+            copy_dir_recursive(src_path, &dest)?;
+            std::fs::remove_dir_all(src_path).map_err(|e| e.to_string())?;
+            app.emit("paste-progress", PasteProgress { src: src.clone(), bytes_done: 1, total_bytes: 1 }).ok();
+        } else {
+            copy_file_with_progress(src_path, &dest, &src, &app)?;
+            std::fs::remove_file(src_path).map_err(|e| e.to_string())?;
         }
 
         dest.to_str()
@@ -966,6 +987,59 @@ pub async fn read_text_file(path: String) -> Result<String, String> {
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+// Chunked file copy with progress events; emits every ~512 KB to limit event volume
+// (512KBごとにイベントを送ってイベント数を抑えながら進捗を通知する)
+fn copy_file_with_progress(
+    src: &std::path::Path,
+    dest: &std::path::Path,
+    src_key: &str,
+    app: &tauri::AppHandle,
+) -> Result<(), String> {
+    use std::io::{Read, Write};
+    use tauri::Emitter;
+
+    let total_bytes = src.metadata().map(|m| m.len()).unwrap_or(0);
+    app.emit("paste-progress", PasteProgress {
+        src: src_key.to_string(),
+        bytes_done: 0,
+        total_bytes,
+    }).ok();
+
+    let mut reader = std::fs::File::open(src).map_err(|e| e.to_string())?;
+    let mut writer = std::fs::File::create(dest).map_err(|e| e.to_string())?;
+    let mut buf = [0u8; 65536];
+    let mut bytes_done: u64 = 0;
+    let mut last_reported: u64 = 0;
+    const REPORT_INTERVAL: u64 = 524_288; // 512 KB
+
+    loop {
+        let n = reader.read(&mut buf).map_err(|e| e.to_string())?;
+        if n == 0 {
+            break;
+        }
+        writer.write_all(&buf[..n]).map_err(|e| e.to_string())?;
+        bytes_done += n as u64;
+        if bytes_done - last_reported >= REPORT_INTERVAL {
+            app.emit("paste-progress", PasteProgress {
+                src: src_key.to_string(),
+                bytes_done,
+                total_bytes,
+            }).ok();
+            last_reported = bytes_done;
+        }
+    }
+
+    // Always emit 100% at the end regardless of throttle state
+    // (スロットル状態に関わらず必ず100%を送信する)
+    app.emit("paste-progress", PasteProgress {
+        src: src_key.to_string(),
+        bytes_done: total_bytes,
+        total_bytes,
+    }).ok();
+
+    Ok(())
 }
 
 // Recursive directory copy needed because std::fs::copy only handles regular files
