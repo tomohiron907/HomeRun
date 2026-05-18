@@ -286,7 +286,12 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
                 <span className="flex-1 truncate">{entry.name}</span>
               )}
               {entry.is_dir ? (
-                <span className={isSelected ? (isActive !== false ? "text-blue-200" : "text-zinc-400") : "text-zinc-600"}>›</span>
+                <>
+                  {entry.is_favorite && (
+                    <span className={`shrink-0 text-xs ${isSelected ? "text-amber-300" : "text-amber-400"}`}>★</span>
+                  )}
+                  <span className={isSelected ? (isActive !== false ? "text-blue-200" : "text-zinc-400") : "text-zinc-600"}>›</span>
+                </>
               ) : (
                 <span className={`text-xs shrink-0 ${isSelected ? (isActive !== false ? "text-blue-200" : "text-zinc-400") : "text-zinc-500"}`}>
                   {formatSize(entry.size)}

@@ -5,6 +5,7 @@ export interface FileEntry {
   size: number;
   modified: number; // Unix timestamp in seconds, matches Rust u64
   extension: string;
+  is_favorite: boolean;
 }
 
 export type ClipboardOperation = "copy" | "cut";

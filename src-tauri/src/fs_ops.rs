@@ -16,6 +16,7 @@ pub struct FileEntry {
     pub modified: u64, // Unix timestamp in seconds
     pub created: u64,  // Unix timestamp in seconds; 0 on platforms that don't expose ctime (Linux ext4 など一部プラットフォームはctime非対応のため0にフォールバック)
     pub extension: String,
+    pub is_favorite: bool,
 }
 
 /// Read exactly one level of a directory and sort the result according to `sort`.
@@ -25,6 +26,7 @@ pub fn read_dir(
     path: &str,
     sort: &SortConfig,
     frecency: Option<&crate::frecency::FrecencyStore>,
+    favorites: &std::collections::HashSet<String>,
 ) -> Result<Vec<FileEntry>, String> {
     let mut entries: Vec<FileEntry> = WalkDir::new(path)
         .min_depth(1)
@@ -34,6 +36,10 @@ pub fn read_dir(
         .filter_map(|e| e.ok())
         .filter_map(|e| entry_from_walkdir(e).ok())
         .collect();
+
+    for entry in &mut entries {
+        entry.is_favorite = favorites.contains(&entry.path);
+    }
 
     sort_entries(&mut entries, sort, frecency);
     Ok(entries)
@@ -77,6 +83,7 @@ fn entry_from_walkdir(entry: walkdir::DirEntry) -> Result<FileEntry, String> {
         modified,
         created,
         extension,
+        is_favorite: false, // marked by read_dir after the favorites set is available
     })
 }
 
@@ -88,6 +95,10 @@ fn sort_entries(
     frecency: Option<&crate::frecency::FrecencyStore>,
 ) {
     entries.sort_by(|a, b| {
+        // Favorites always float to the top regardless of other sort criteria
+        // (お気に入りは他の並び順に関わらず常に先頭にピン留めする)
+        let fav_cmp = b.is_favorite.cmp(&a.is_favorite);
+
         // dirs_first is evaluated first so it always groups directories regardless
         // of the secondary sort field (ディレクトリ優先はセカンダリフィールドより常に優先する)
         let dir_cmp = if sort.dirs_first {
@@ -96,7 +107,7 @@ fn sort_entries(
             Ordering::Equal
         };
 
-        dir_cmp.then_with(|| {
+        fav_cmp.then_with(|| dir_cmp).then_with(|| {
             // Frecency has a fixed ordering that must not be inverted by sort_order:
             // high score first, then A→Z for ties so unvisited files group predictably
             // (frecencyはスコア降順→名前昇順が唯一の有用な並び順なのでsort_orderを適用しない)

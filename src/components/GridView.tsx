@@ -282,6 +282,9 @@ const GridView = forwardRef<HTMLDivElement, Props>(function GridView({
                 />
               ) : (
                 <span className="text-xs text-center line-clamp-2 break-all w-full text-zinc-300">
+                  {entry.is_favorite && (
+                    <span className="text-amber-400 mr-0.5">★</span>
+                  )}
                   {entry.name}
                 </span>
               )}
