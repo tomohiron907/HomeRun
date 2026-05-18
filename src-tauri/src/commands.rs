@@ -56,6 +56,7 @@ pub async fn list_dir(
     let sort = config.sort_config_for(&path);
     let favorites: std::collections::HashSet<String> =
         config.favorites.directories.into_iter().collect();
+    let folder_colors = config.folder_colors.clone();
 
     // Only clone the store when frecency sorting is active to avoid unnecessary heap
     // allocation on every directory listing (非frecencyソート時の不要なクローンを避ける)
@@ -73,7 +74,7 @@ pub async fn list_dir(
     // Offload blocking directory I/O so the async executor isn't stalled;
     // the Mutex guard must not be held across the await point, so we work with
     // a cloned snapshot instead (MutexガードをawaitをまたいでHoldしないようスナップショットを使う)
-    tokio::task::spawn_blocking(move || fs_ops::read_dir(&path, &sort, store_snapshot.as_ref(), &favorites))
+    tokio::task::spawn_blocking(move || fs_ops::read_dir(&path, &sort, store_snapshot.as_ref(), &favorites, &folder_colors))
         .await
         .map_err(|e| e.to_string())?
 }
@@ -530,6 +531,7 @@ pub struct FavoriteItemDto {
     pub path: String,
     pub is_volume: bool,
     pub is_cloud: bool,
+    pub color_label: String,
 }
 
 // Reload config on every call so edits to config.toml take effect without restarting the app
@@ -543,6 +545,7 @@ pub fn get_favorites() -> Vec<FavoriteItemDto> {
     // (クラウドサービス名はdetect_cloud_serviceで処理するため、パスとして扱わない)
     const CLOUD_NAMES: &[&str] = &["iCloud Drive", "Google Drive", "OneDrive"];
 
+    let folder_colors = &config.folder_colors;
     let mut items: Vec<FavoriteItemDto> = config
         .favorites
         .directories
@@ -554,7 +557,8 @@ pub fn get_favorites() -> Vec<FavoriteItemDto> {
                 .and_then(|n| n.to_str())
                 .unwrap_or(path)
                 .to_string();
-            FavoriteItemDto { name, path: path.clone(), is_volume: false, is_cloud: false }
+            let color_label = folder_colors.get(path).cloned().unwrap_or_default();
+            FavoriteItemDto { name, path: path.clone(), is_volume: false, is_cloud: false, color_label }
         })
         .collect();
 
@@ -618,7 +622,7 @@ fn list_removable_volumes() -> Vec<FavoriteItemDto> {
         .map(|entry| {
             let name = entry.file_name().to_string_lossy().into_owned();
             let path = entry.path().to_string_lossy().into_owned();
-            FavoriteItemDto { name, path, is_volume: true, is_cloud: false }
+            FavoriteItemDto { name, path, is_volume: true, is_cloud: false, color_label: String::new() }
         })
         .collect();
 
@@ -637,7 +641,7 @@ fn detect_cloud_service(name: &str, home: &str) -> Option<FavoriteItemDto> {
         "iCloud Drive" => {
             let path = format!("{home}/Library/Mobile Documents/com~apple~CloudDocs");
             if is_connected_cloud_dir(&path) {
-                Some(FavoriteItemDto { name: name.to_string(), path, is_volume: false, is_cloud: true })
+                Some(FavoriteItemDto { name: name.to_string(), path, is_volume: false, is_cloud: true, color_label: String::new() })
             } else {
                 None
             }
@@ -672,7 +676,7 @@ fn detect_cloud_service(name: &str, home: &str) -> Option<FavoriteItemDto> {
                 .map(|p| p.to_string_lossy().into_owned())
                 .unwrap_or_else(|| base.to_string_lossy().into_owned());
             if is_connected_cloud_dir(&path) {
-                Some(FavoriteItemDto { name: name.to_string(), path, is_volume: false, is_cloud: true })
+                Some(FavoriteItemDto { name: name.to_string(), path, is_volume: false, is_cloud: true, color_label: String::new() })
             } else {
                 None
             }
@@ -686,7 +690,7 @@ fn detect_cloud_service(name: &str, home: &str) -> Option<FavoriteItemDto> {
                 .find(|e| e.file_name().to_string_lossy().starts_with("OneDrive-"))?;
             let path = entry.path().to_string_lossy().into_owned();
             if is_connected_cloud_dir(&path) {
-                Some(FavoriteItemDto { name: name.to_string(), path, is_volume: false, is_cloud: true })
+                Some(FavoriteItemDto { name: name.to_string(), path, is_volume: false, is_cloud: true, color_label: String::new() })
             } else {
                 None
             }
@@ -813,11 +817,18 @@ pub fn fuzzy_search(
     current_dir: String,
     index: tauri::State<'_, std::sync::Mutex<crate::search_index::SearchIndex>>,
 ) -> Result<Vec<crate::search_index::SearchResult>, String> {
-    let max = crate::config::load_or_init().fuzzy_finder.max_results;
-    Ok(index
+    let config = crate::config::load_or_init();
+    let max = config.fuzzy_finder.max_results;
+    let mut results = index
         .lock()
         .map_err(|e| e.to_string())?
-        .search(&query, max, &current_dir))
+        .search(&query, max, &current_dir);
+    // Enrich color_label from config after scoring since search_index has no config access
+    // (search_indexはconfig非依存にするためスコアリング後にcolor_labelをenrichする)
+    for r in &mut results {
+        r.color_label = config.folder_colors.get(&r.path).cloned().unwrap_or_default();
+    }
+    Ok(results)
 }
 
 // Validate name then do an in-place rename using the parent directory as destination.

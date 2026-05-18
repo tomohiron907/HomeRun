@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { FuzzyResult } from "../hooks/useFuzzyFinder";
+import { getFolderColor } from "../utils/folderColor";
 
 interface FuzzyFinderProps {
   isOpen: boolean;
@@ -182,7 +183,7 @@ export default function FuzzyFinder({
                 {/* File/folder icon */}
                 {result.is_dir ? (
                   <svg
-                    className="w-4 h-4 shrink-0 text-blue-400"
+                    className={`w-4 h-4 shrink-0 ${getFolderColor(result.color_label)?.twClass ?? "text-blue-400"}`}
                     fill="currentColor"
                     viewBox="0 0 20 20"
                   >

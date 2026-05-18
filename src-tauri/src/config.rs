@@ -122,6 +122,10 @@ struct RawAppConfig {
     favorites: RawFavoritesConfig,
     #[serde(default)]
     terminal: RawTerminalConfig,
+    // Path → color name (e.g. "orange") for folder icon tinting
+    // (フォルダアイコンの色指定: パス → 色名)
+    #[serde(default)]
+    folder_colors: HashMap<String, String>,
 }
 
 #[derive(Debug, Deserialize, Default)]
@@ -198,6 +202,9 @@ pub struct AppConfig {
     pub fuzzy_finder: FuzzyFinderConfig,
     pub favorites: FavoritesConfig,
     pub terminal: TerminalConfig,
+    // Normalised absolute path → color label (e.g. "orange") for folder icon tinting
+    // (フォルダアイコン色指定: 正規化済みパス → 色名)
+    pub folder_colors: HashMap<String, String>,
 }
 
 impl AppConfig {
@@ -255,6 +262,7 @@ pub fn load_or_init() -> AppConfig {
                 fuzzy_finder: default_fuzzy_finder_config(),
                 favorites: default_favorites_config(),
                 terminal: resolve_terminal_config(RawTerminalConfig::default()),
+                folder_colors: HashMap::new(),
             }
         }
     }
@@ -312,6 +320,17 @@ fn build_app_config(raw: RawAppConfig) -> AppConfig {
         .map(|(key, path)| (key, expand_tilde(path)))
         .collect();
 
+    // Normalize ~ and strip trailing slashes in keys so "/foo/" and "/foo" resolve to the same entry
+    // (キーの ~ 展開と末尾スラッシュ除去でパス照合の不一致を防ぐ)
+    let folder_colors = raw
+        .folder_colors
+        .into_iter()
+        .map(|(k, v)| {
+            let key = strip_trailing_slash(&expand_tilde(k.trim().to_string())).to_string();
+            (key, v)
+        })
+        .collect();
+
     AppConfig {
         defaults,
         directories,
@@ -320,6 +339,7 @@ fn build_app_config(raw: RawAppConfig) -> AppConfig {
         fuzzy_finder,
         favorites,
         terminal,
+        folder_colors,
     }
 }
 

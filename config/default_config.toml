@@ -107,5 +107,12 @@ directories = [
 # Cmd+T で開くターミナルのアプリケーションを設定します。
 # (Terminal application to open with Cmd+T. Defaults to "Terminal" if omitted.)
 #
-[terminal]
+#[terminal]
 # app = "Terminal"   # Uncomment and change to use a different terminal (e.g. "iTerm", "Warp", "Ghostty")
+
+
+# Folder Colors 
+# red, orange, yellow, green, teal, blue (default), purple, pink, gray
+[folder_colors]
+"~/Downloads" = "blue"
+"~/Documents" = "blue"

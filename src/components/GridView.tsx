@@ -3,6 +3,7 @@ import type { FileEntry } from "../types";
 import type { StagingAction } from "../hooks/useFileOperations";
 import { cacheKeyFor } from "../hooks/useFileIcons";
 import { useBatchFilePreview } from "../hooks/useFilePreview";
+import { getFolderColor } from "../utils/folderColor";
 import { startDrag } from "@crabnebula/tauri-plugin-drag";
 import { invoke } from "@tauri-apps/api/core";
 
@@ -235,6 +236,7 @@ const GridView = forwardRef<HTMLDivElement, Props>(function GridView({
         // (画像・PDFはサムネイル優先、なければOSアイコン、さらになければNerd Fontグリフにフォールバック)
         const thumbnailUrl = thumbnails.get(entry.path);
         const iconUrl = icons?.get(cacheKeyFor(entry));
+        const colorDef = entry.is_dir && entry.color_label ? getFolderColor(entry.color_label) : null;
 
         return (
           <Fragment key={entry.path}>
@@ -267,9 +269,15 @@ const GridView = forwardRef<HTMLDivElement, Props>(function GridView({
                   <img src={thumbnailUrl} alt="" aria-hidden className="w-24 h-24 object-contain shrink-0 rounded" />
                 )
               ) : iconUrl ? (
-                <img src={iconUrl} alt="" aria-hidden className="w-24 h-24 object-contain shrink-0" />
+                <img
+                  src={iconUrl}
+                  alt=""
+                  aria-hidden
+                  className="w-24 h-24 object-contain shrink-0"
+                  style={colorDef?.imgFilter ? { filter: colorDef.imgFilter } : undefined}
+                />
               ) : (
-                <span className="text-6xl leading-none shrink-0 w-24 h-24 flex items-center justify-center">
+                <span className={`text-6xl leading-none shrink-0 w-24 h-24 flex items-center justify-center ${colorDef ? colorDef.twClass : ""}`}>
                   {entry.is_dir ? FALLBACK_DIR : FALLBACK_FILE}
                 </span>
               )}

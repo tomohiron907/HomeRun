@@ -18,6 +18,9 @@ pub struct SearchResult {
     /// (フロントエンドが文字列分割なしにそのまま移動できるよう親ディレクトリパスを持つ)
     pub parent_path: String,
     pub score: u32,
+    /// Color label for folder icon tinting; enriched by commands.rs after scoring
+    /// (フォルダアイコン色指定; スコアリング後にcommands.rsでenrichされる)
+    pub color_label: String,
 }
 
 // ── Internal index entry ───────────────────────────────────────────────────────
@@ -108,6 +111,7 @@ impl SearchIndex {
                     is_dir: e.is_dir,
                     parent_path: e.parent_path.clone(),
                     score: 0,
+                    color_label: String::new(),
                 })
                 .collect();
         }
@@ -149,6 +153,7 @@ impl SearchIndex {
                     is_dir: e.is_dir,
                     parent_path: e.parent_path.clone(),
                     score,
+                    color_label: String::new(),
                 }
             })
             .collect()

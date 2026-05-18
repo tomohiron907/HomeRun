@@ -7,6 +7,7 @@ export interface FuzzyResult {
   is_dir: boolean;
   parent_path: string;
   score: number;
+  color_label: string;
 }
 
 export function useFuzzyFinder(currentPath: string) {

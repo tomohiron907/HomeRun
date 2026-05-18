@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { FavoriteItem } from "../hooks/useFavoritesPopup";
+import { getFolderColor } from "../utils/folderColor";
 
 interface FavoritesPopupProps {
   isOpen: boolean;
@@ -187,7 +188,7 @@ export default function FavoritesPopup({
                     ) : (
                       /* Folder icon for regular favorites (通常のお気に入りはフォルダアイコン) */
                       <svg
-                        className="w-4 h-4 shrink-0 text-blue-400"
+                        className={`w-4 h-4 shrink-0 ${getFolderColor(item.color_label)?.twClass ?? "text-blue-400"}`}
                         fill="currentColor"
                         viewBox="0 0 20 20"
                       >

@@ -6,6 +6,7 @@ export interface FileEntry {
   modified: number; // Unix timestamp in seconds, matches Rust u64
   extension: string;
   is_favorite: boolean;
+  color_label: string; // empty = default folder color
 }
 
 export type ClipboardOperation = "copy" | "cut";

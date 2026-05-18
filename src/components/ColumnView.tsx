@@ -2,6 +2,7 @@ import { forwardRef, useCallback, useEffect, useMemo, useRef, useState, Fragment
 import type { FileEntry } from "../types";
 import type { StagingAction } from "../hooks/useFileOperations";
 import { cacheKeyFor } from "../hooks/useFileIcons";
+import { getFolderColor } from "../utils/folderColor";
 import { startDrag } from "@crabnebula/tauri-plugin-drag";
 import { invoke } from "@tauri-apps/api/core";
 
@@ -267,10 +268,17 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
             >
               {(() => {
                 const url = icons?.get(cacheKeyFor(entry));
+                const colorDef = entry.is_dir && entry.color_label ? getFolderColor(entry.color_label) : null;
                 return url ? (
-                  <img src={url} alt="" aria-hidden className="w-4 h-4 shrink-0 object-contain" />
+                  <img
+                    src={url}
+                    alt=""
+                    aria-hidden
+                    className="w-4 h-4 shrink-0 object-contain"
+                    style={colorDef?.imgFilter ? { filter: colorDef.imgFilter } : undefined}
+                  />
                 ) : (
-                  <span className="text-base leading-none shrink-0">
+                  <span className={`text-base leading-none shrink-0 ${colorDef ? colorDef.twClass : ""}`}>
                     {entry.is_dir ? FALLBACK_DIR : FALLBACK_FILE}
                   </span>
                 );

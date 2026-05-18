@@ -17,6 +17,7 @@ pub struct FileEntry {
     pub created: u64,  // Unix timestamp in seconds; 0 on platforms that don't expose ctime (Linux ext4 など一部プラットフォームはctime非対応のため0にフォールバック)
     pub extension: String,
     pub is_favorite: bool,
+    pub color_label: String, // empty = default folder color (空文字列 = デフォルト色)
 }
 
 /// Read exactly one level of a directory and sort the result according to `sort`.
@@ -27,6 +28,7 @@ pub fn read_dir(
     sort: &SortConfig,
     frecency: Option<&crate::frecency::FrecencyStore>,
     favorites: &std::collections::HashSet<String>,
+    folder_colors: &std::collections::HashMap<String, String>,
 ) -> Result<Vec<FileEntry>, String> {
     let mut entries: Vec<FileEntry> = WalkDir::new(path)
         .min_depth(1)
@@ -39,6 +41,7 @@ pub fn read_dir(
 
     for entry in &mut entries {
         entry.is_favorite = favorites.contains(&entry.path);
+        entry.color_label = folder_colors.get(&entry.path).cloned().unwrap_or_default();
     }
 
     sort_entries(&mut entries, sort, frecency);
@@ -84,6 +87,7 @@ fn entry_from_walkdir(entry: walkdir::DirEntry) -> Result<FileEntry, String> {
         created,
         extension,
         is_favorite: false, // marked by read_dir after the favorites set is available
+        color_label: String::new(), // enriched by read_dir after folder_colors map is available
     })
 }
 
