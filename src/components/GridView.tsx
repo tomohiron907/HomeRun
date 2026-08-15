@@ -74,10 +74,6 @@ const GridView = forwardRef<HTMLDivElement, Props>(function GridView({
   onColumnCountChange,
   matchingPaths,
 }, ref) {
-  // Fetch thumbnails for image/PDF entries so the grid shows visual previews
-  // (画像・PDFエントリのサムネイルを取得してグリッドに視覚的なプレビューを表示する)
-  const thumbnails = useBatchFilePreview(entries, 160);
-
   const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
 
@@ -214,6 +210,27 @@ const GridView = forwardRef<HTMLDivElement, Props>(function GridView({
     });
   }, [selectedIndex, entries, posOfEntry, cols]);
 
+  const virtualRows = rowVirtualizer.getVirtualItems();
+
+  // Only the mounted rows (plus the virtualizer's overscan) get thumbnails. Requesting the
+  // whole directory would fire ~1000 concurrent NSImage decodes on a folder like ~/Downloads,
+  // which is what made grid mode unusable there.
+  // (マウント済み行＋オーバースキャンぶんだけサムネイルを要求する。全件要求すると
+  //  ~/Downloadsのようなフォルダで約1000件のデコードが同時発火し、グリッドが実用外になる)
+  const firstRow = virtualRows[0]?.index ?? 0;
+  const lastRow = virtualRows[virtualRows.length - 1]?.index ?? -1;
+  const visibleEntries = useMemo(() => {
+    const out: FileEntry[] = [];
+    const end = Math.min((lastRow + 1) * cols, cells.length);
+    for (let i = firstRow * cols; i < end; i++) {
+      const cell = cells[i];
+      if (cell?.kind === "entry") out.push(cell.entry);
+    }
+    return out;
+  }, [cells, cols, firstRow, lastRow]);
+
+  const thumbnails = useBatchFilePreview(visibleEntries, 160);
+
   const handleMouseDown = useCallback((e: React.MouseEvent, entry: FileEntry, index: number) => {
     if (e.button !== 0) return;
 
@@ -279,7 +296,7 @@ const GridView = forwardRef<HTMLDivElement, Props>(function GridView({
       {/* Spacer holds the full scroll height while only the visible rows are mounted
           (全行ぶんのスクロール高さをこのdivが確保し、実DOMは可視範囲のみマウントする) */}
       <div className="relative w-full" style={{ height: rowVirtualizer.getTotalSize() }}>
-      {rowVirtualizer.getVirtualItems().map((virtualRow) => (
+      {virtualRows.map((virtualRow) => (
         <div
           key={virtualRow.key}
           data-index={virtualRow.index}
