@@ -1,4 +1,5 @@
-import { forwardRef, useCallback, useEffect, useMemo, useRef, useState, Fragment } from "react";
+import { forwardRef, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import type { FileEntry } from "../types";
 import type { StagingAction } from "../hooks/useFileOperations";
 import { cacheKeyFor } from "../hooks/useFileIcons";
@@ -12,6 +13,11 @@ const FALLBACK_FILE = "󰈙";
 // Minimum mouse movement in pixels before a mousedown becomes a drag
 // (クリックとドラッグを区別するための最小移動ピクセル数)
 const DRAG_THRESHOLD = 5;
+
+// Initial row height guess for the virtualizer: text-sm (20px) + py-1 (4+4).
+// Rows that deviate (rename errors, collapsed cut rows) are corrected by measureElement.
+// (仮想スクロールの初期見積り行高。リネームエラー等の可変行はmeasureElementで実測補正される)
+const ESTIMATED_ROW_HEIGHT = 28;
 
 interface Props {
   entries: FileEntry[];
@@ -67,7 +73,15 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
   matchingPaths,
   sortMatchesFirst,
 }, ref) {
-  const selectedRef = useRef<HTMLDivElement>(null);
+  // The scroll container is both forwarded to the parent (focus management) and needed
+  // locally by the virtualizer, so a callback ref feeds both.
+  // (スクロールコンテナは親のフォーカス制御と仮想スクロールの両方で必要なのでcallback refで共有する)
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const mergedRef = useCallback((el: HTMLDivElement | null) => {
+    scrollRef.current = el;
+    if (typeof ref === "function") ref(el);
+    else if (ref) (ref as React.MutableRefObject<HTMLDivElement | null>).current = el;
+  }, [ref]);
   const prevEntriesRef = useRef(entries);
   const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
@@ -188,12 +202,34 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
     document.addEventListener("mouseup", onMouseUp);
   }, []);
 
-  // Center on directory change; use "nearest" for in-list j/k movement to avoid jarring jumps
+  // Reverse lookup of displayIndices so the cursor's entry index maps back to a virtual row
+  // (displayIndicesの逆引き。カーソルのエントリindexから仮想行の位置を求める)
+  const virtualPosOf = useMemo(() => {
+    const m = new Map<number, number>();
+    displayIndices.forEach((origIdx, pos) => m.set(origIdx, pos));
+    return m;
+  }, [displayIndices]);
+
+  // Only rows in view are mounted, so listing cost no longer scales with entry count.
+  // Keying by path (not index) keeps measurements from leaking across directory changes.
+  // (可視行のみDOM化することでエントリ数に依存しない描画コストにする。
+  //  計測キャッシュがディレクトリ間で混ざらないようキーはindexではなくpathを使う)
+  const rowVirtualizer = useVirtualizer({
+    count: displayIndices.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => ESTIMATED_ROW_HEIGHT,
+    getItemKey: (pos) => entries[displayIndices[pos]]?.path ?? pos,
+    overscan: 12,
+  });
+
+  // Center on directory change; use "auto" for in-list j/k movement to avoid jarring jumps
   useEffect(() => {
     const dirChanged = prevEntriesRef.current !== entries;
     prevEntriesRef.current = entries;
-    selectedRef.current?.scrollIntoView({ block: dirChanged ? "center" : "nearest" });
-  }, [selectedIndex, entries]);
+    const pos = virtualPosOf.get(selectedIndex);
+    if (pos == null) return;
+    rowVirtualizer.scrollToIndex(pos, { align: dirChanged ? "center" : "auto" });
+  }, [selectedIndex, entries, virtualPosOf]);
 
   if (isLoading) {
     return (
@@ -215,8 +251,12 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
     // tabIndex allows this div to receive DOM focus so keyboard state is clear
     // outline-none suppresses the browser's default focus ring
     // (tabIndexでDOMフォーカスを受け取れるようにし、outline-noneでデフォルトのフォーカスリングを非表示にする)
-    <div ref={ref} tabIndex={-1} className={`${flexClass ?? "flex-1"} overflow-y-auto border-r border-zinc-700/50 outline-none`}>
-      {displayIndices.map((origIdx) => {
+    <div ref={mergedRef} tabIndex={-1} className={`${flexClass ?? "flex-1"} overflow-y-auto border-r border-zinc-700/50 outline-none`}>
+      {/* Spacer holds the full scroll height while only the visible window is mounted
+          (全行ぶんのスクロール高さをこのdivが確保し、実DOMは可視範囲のみマウントする) */}
+      <div className="relative w-full" style={{ height: rowVirtualizer.getTotalSize() }}>
+      {rowVirtualizer.getVirtualItems().map((virtualRow) => {
+        const origIdx = displayIndices[virtualRow.index];
         const entry = entries[origIdx];
         // Suppress the highlight on the real entry when a phantom row is active below it —
         // the phantom row itself takes the cursor role visually
@@ -245,9 +285,18 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
 
 
         return (
-          <Fragment key={entry.path}>
+          // measureElement reads data-index, so the phantom row below is measured together
+          // with its parent row and the total height stays correct
+          // (measureElementはdata-indexを見るため、ファントム行も含めた実高さが反映される)
+          <div
+            key={virtualRow.key}
+            data-index={virtualRow.index}
+            ref={rowVirtualizer.measureElement}
+            className="absolute top-0 left-0 w-full"
+            style={{ transform: `translateY(${virtualRow.start}px)` }}
+          >
             <div
-              ref={isSelected ? selectedRef : null}
+              data-entry-index={origIdx}
               onMouseDown={(e) => handleMouseDown(e, entry, origIdx)}
               className={`flex items-center px-3 gap-2 text-sm cursor-pointer ${draggingIndex === origIdx ? "opacity-40" : ""} ${isSelected
                 ? selectedBg
@@ -323,9 +372,10 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
                 />
               </div>
             )}
-          </Fragment>
+          </div>
         );
       })}
+      </div>
     </div>
   );
 });

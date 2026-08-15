@@ -260,7 +260,12 @@ function App() {
   const openContextMenuAtRow = useCallback(() => {
     const entry = entries[selectedIndex];
     if (!entry) return;
-    const rowEl = columnViewRef.current?.children[selectedIndex] as HTMLElement | undefined;
+    // Virtualized lists mount only the visible rows, so the row must be found by its entry
+    // index attribute instead of by child position
+    // (仮想スクロールでは可視行しかDOMに無いため、子要素の位置ではなく属性で行を引く)
+    const rowEl = columnViewRef.current?.querySelector<HTMLElement>(
+      `[data-entry-index="${selectedIndex}"]`
+    ) ?? undefined;
     if (!rowEl) return;
     const rect = rowEl.getBoundingClientRect();
     // Position the card with an 8px inset from the column's right edge so it stays inside
@@ -279,7 +284,12 @@ function App() {
   const handleOpenWith = useCallback(() => {
     const entry = entries[selectedIndex];
     if (!entry) return;
-    const rowEl = columnViewRef.current?.children[selectedIndex] as HTMLElement | undefined;
+    // Virtualized lists mount only the visible rows, so the row must be found by its entry
+    // index attribute instead of by child position
+    // (仮想スクロールでは可視行しかDOMに無いため、子要素の位置ではなく属性で行を引く)
+    const rowEl = columnViewRef.current?.querySelector<HTMLElement>(
+      `[data-entry-index="${selectedIndex}"]`
+    ) ?? undefined;
     if (!rowEl) return;
     const rect = rowEl.getBoundingClientRect();
     setOpenWithMenu({ isOpen: true, position: { x: rect.right - 208 - 8, y: rect.top }, filePath: entry.path });
@@ -316,7 +326,12 @@ function App() {
   const openActionsMenuAtRow = useCallback(() => {
     const entry = entries[selectedIndex];
     if (!entry) return;
-    const rowEl = columnViewRef.current?.children[selectedIndex] as HTMLElement | undefined;
+    // Virtualized lists mount only the visible rows, so the row must be found by its entry
+    // index attribute instead of by child position
+    // (仮想スクロールでは可視行しかDOMに無いため、子要素の位置ではなく属性で行を引く)
+    const rowEl = columnViewRef.current?.querySelector<HTMLElement>(
+      `[data-entry-index="${selectedIndex}"]`
+    ) ?? undefined;
     if (!rowEl) return;
     const rect = rowEl.getBoundingClientRect();
     setActionsMenu({ isOpen: true, position: { x: rect.right - 208 - 8, y: rect.top }, targetPath: entry.path });
@@ -392,7 +407,12 @@ function App() {
     // Record as destination only when a new copy action actually starts
     // (実際にコピー操作が行われたディレクトリを目的地として履歴に記録する)
     historyPopup.push(currentPath);
-    const rowEl = columnViewRef.current?.children[selectedIndex] as HTMLElement | undefined;
+    // Virtualized lists mount only the visible rows, so the row must be found by its entry
+    // index attribute instead of by child position
+    // (仮想スクロールでは可視行しかDOMに無いため、子要素の位置ではなく属性で行を引く)
+    const rowEl = columnViewRef.current?.querySelector<HTMLElement>(
+      `[data-entry-index="${selectedIndex}"]`
+    ) ?? undefined;
     const rowRect = rowEl?.getBoundingClientRect();
     copySelected(entry);
     if (rowRect) {
@@ -467,7 +487,12 @@ function App() {
       // Record as destination only when a new cut action actually starts
       // (実際にカット操作が行われたディレクトリを目的地として履歴に記録する)
       historyPopup.push(currentPath);
-      const rowEl = columnViewRef.current?.children[selectedIndex] as HTMLElement | undefined;
+      // Virtualized lists mount only the visible rows, so the row must be found by its entry
+      // index attribute instead of by child position
+      // (仮想スクロールでは可視行しかDOMに無いため、子要素の位置ではなく属性で行を引く)
+      const rowEl = columnViewRef.current?.querySelector<HTMLElement>(
+        `[data-entry-index="${selectedIndex}"]`
+      ) ?? undefined;
       const rowRect = rowEl?.getBoundingClientRect();
       cutSelected(entry);
       if (rowRect) {

@@ -1,4 +1,5 @@
-import { forwardRef, useCallback, useEffect, useRef, useState, Fragment } from "react";
+import { forwardRef, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import type { FileEntry } from "../types";
 import type { StagingAction } from "../hooks/useFileOperations";
 import { cacheKeyFor } from "../hooks/useFileIcons";
@@ -14,6 +15,17 @@ const FALLBACK_FILE = "󰈙";
 // (クリックとドラッグを区別するための最小移動ピクセル数)
 const DRAG_THRESHOLD = 5;
 
+// Initial row height guess for the virtualizer: 96px thumbnail + 2-line label + p-2 + gap-2.
+// Rows that deviate are corrected by measureElement.
+// (仮想スクロールの初期見積り行高。実際の高さはmeasureElementで補正される)
+const ESTIMATED_GRID_ROW_HEIGHT = 150;
+
+
+// A single grid cell: either a real entry or the phantom new folder/file input
+// (グリッドの1セル。実エントリか新規作成用のファントムセルのいずれか)
+type GridCell =
+  | { kind: "entry"; entry: FileEntry; index: number }
+  | { kind: "phantom" };
 
 interface Props {
   entries: FileEntry[];
@@ -73,7 +85,6 @@ const GridView = forwardRef<HTMLDivElement, Props>(function GridView({
   const [animationType, setAnimationType] = useState<"copy" | "cut" | null>(null);
   const [collapsedPaths, setCollapsedPaths] = useState<Set<string>>(new Set());
 
-  const selectedRef = useRef<HTMLDivElement>(null);
   const prevEntriesRef = useRef(entries);
 
   useEffect(() => {
@@ -115,19 +126,10 @@ const GridView = forwardRef<HTMLDivElement, Props>(function GridView({
     return () => clearTimeout(timer);
   }, [lastAction]);
 
-  // Scroll selected cell into view; use "center" on directory change, "nearest" for j/k
-  // (ディレクトリ変更時はcenter、j/k移動時はnearestでスクロールしてジャンプを抑制する)
-  useEffect(() => {
-    const dirChanged = prevEntriesRef.current !== entries;
-    prevEntriesRef.current = entries;
-    selectedRef.current?.scrollIntoView({ block: dirChanged ? "center" : "nearest" });
-  }, [selectedIndex, entries]);
-
-  // Observe container width to compute column count for grid navigation
-  // (コンテナ幅を監視して列数を計算し、グリッドナビゲーションに使用する)
+  // Forward the scroll container to the parent (focus management) while keeping a local ref
+  // (スクロールコンテナを親のフォーカス制御に転送しつつローカルでも保持する)
   const setRefs = useCallback(
     (el: HTMLDivElement | null) => {
-      (selectedRef as React.MutableRefObject<HTMLDivElement | null>);
       if (typeof ref === "function") {
         ref(el);
       } else if (ref) {
@@ -148,20 +150,69 @@ const GridView = forwardRef<HTMLDivElement, Props>(function GridView({
     [setRefs]
   );
 
+  // Column count is measured off a hidden probe div rather than the scroll container:
+  // virtualization means the container itself is no longer a grid, and estimating from
+  // width diverges from auto-fill's real track count (which makes j/k move diagonally).
+  // (仮想化でコンテナ自体がgridでなくなるため、同じgridクラスを持つ不可視プローブから実列数を読む。
+  //  幅からの推定はauto-fillの実値とずれてj/kが斜め移動になる)
+  const probeRef = useRef<HTMLDivElement>(null);
+  const [cols, setCols] = useState(1);
+
   useEffect(() => {
-    // Read actual column count from computed style instead of estimating from width,
-    // so j/k navigation steps match the CSS grid exactly even when the grid wraps unexpectedly.
-    // (CSSグリッドの実際の列数をcomputedStyleから読み取る。width/cellWidthで推定すると
-    //  auto-fillの実値とずれてj/kが斜め移動になるため)
     const obs = new ResizeObserver(() => {
-      if (!containerRef.current) return;
-      const cols = getComputedStyle(containerRef.current)
-        .gridTemplateColumns.split(" ").length;
-      onColumnCountChange?.(Math.max(1, cols));
+      if (!probeRef.current) return;
+      const next = Math.max(
+        1,
+        getComputedStyle(probeRef.current).gridTemplateColumns.split(" ").length
+      );
+      setCols(next);
+      onColumnCountChange?.(next);
     });
-    if (containerRef.current) obs.observe(containerRef.current);
+    if (probeRef.current) obs.observe(probeRef.current);
     return () => obs.disconnect();
   }, [onColumnCountChange]);
+
+  // Flatten entries and the phantom new-item cell into a single ordered list before chunking
+  // into rows — the phantom is a real grid cell, so slicing rows without it would misalign
+  // every following cell by one.
+  // (ファントムセルも実セルとして並ぶため、行分割の前に一列の配列へ平坦化してから cols 個ずつ切る)
+  const { cells, posOfEntry } = useMemo(() => {
+    const cells: GridCell[] = [];
+    const posOfEntry = new Map<number, number>();
+    entries.forEach((entry, index) => {
+      // Cut entries whose animation finished are dropped from the list entirely so the
+      // remaining cells close ranks, matching the old display:none reflow
+      // (カット完了セルはリストから外し、後続セルを詰める。従来のdisplay:noneと同じ見た目)
+      if (cutPaths?.has(entry.path) && collapsedPaths.has(entry.path)) return;
+      posOfEntry.set(index, cells.length);
+      cells.push({ kind: "entry", entry, index });
+      if (newItemType && newItemInsertAfterIndex === index) {
+        cells.push({ kind: "phantom" });
+      }
+    });
+    return { cells, posOfEntry };
+  }, [entries, newItemType, newItemInsertAfterIndex, cutPaths, collapsedPaths]);
+
+  // Only rows in view are mounted, so render cost no longer scales with entry count
+  // (可視行のみDOM化することでエントリ数に依存しない描画コストにする)
+  const rowVirtualizer = useVirtualizer({
+    count: Math.ceil(cells.length / cols),
+    getScrollElement: () => containerRef.current,
+    estimateSize: () => ESTIMATED_GRID_ROW_HEIGHT,
+    overscan: 4,
+  });
+
+  // Scroll the selected cell's row into view; "center" on directory change, "auto" for j/k
+  // so in-grid movement doesn't jump (ディレクトリ変更時はcenter、j/k移動時はautoでジャンプを抑制する)
+  useEffect(() => {
+    const dirChanged = prevEntriesRef.current !== entries;
+    prevEntriesRef.current = entries;
+    const pos = posOfEntry.get(selectedIndex);
+    if (pos == null) return;
+    rowVirtualizer.scrollToIndex(Math.floor(pos / cols), {
+      align: dirChanged ? "center" : "auto",
+    });
+  }, [selectedIndex, entries, posOfEntry, cols]);
 
   const handleMouseDown = useCallback((e: React.MouseEvent, entry: FileEntry, index: number) => {
     if (e.button !== 0) return;
@@ -215,13 +266,54 @@ const GridView = forwardRef<HTMLDivElement, Props>(function GridView({
     <div
       ref={mergedRef}
       tabIndex={-1}
-      className={`${flexClass ?? "flex-1"} overflow-y-auto p-2 outline-none
-        grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-2 content-start`}
+      className={`${flexClass ?? "flex-1"} overflow-y-auto p-2 outline-none`}
     >
-      {entries.map((entry, index) => {
+      {/* Zero-height probe carrying the real grid classes; only exists so the column count
+          can still be read from computed style after the container stopped being a grid
+          (コンテナがgridでなくなった後も実列数をcomputedStyleから読むための高さ0のプローブ) */}
+      <div
+        ref={probeRef}
+        aria-hidden
+        className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-2 h-0 invisible"
+      />
+      {/* Spacer holds the full scroll height while only the visible rows are mounted
+          (全行ぶんのスクロール高さをこのdivが確保し、実DOMは可視範囲のみマウントする) */}
+      <div className="relative w-full" style={{ height: rowVirtualizer.getTotalSize() }}>
+      {rowVirtualizer.getVirtualItems().map((virtualRow) => (
+        <div
+          key={virtualRow.key}
+          data-index={virtualRow.index}
+          ref={rowVirtualizer.measureElement}
+          className="absolute top-0 left-0 w-full grid gap-2 pb-2"
+          // pb-2 reproduces the row gap that the container's gap-2 used to provide,
+          // and is included in the measured height so rows stay evenly spaced
+          // (行間のgap-2の代わり。計測高さに含まれるので行間隔が保たれる)
+          style={{
+            transform: `translateY(${virtualRow.start}px)`,
+            gridTemplateColumns: `repeat(${cols}, minmax(0,1fr))`,
+          }}
+        >
+      {cells.slice(virtualRow.index * cols, virtualRow.index * cols + cols).map((cell) => {
+        if (cell.kind === "phantom") {
+          return (
+            /* Phantom cell for new folder/file — sits directly after the cursor cell
+               (新規アイテムの仮セルをカーソルセルの直後に挿入する) */
+            <div key="__phantom__" className="flex flex-col items-center gap-1 p-2 rounded-lg bg-blue-600/80 ring-2 ring-blue-400">
+              <span className="text-5xl leading-none shrink-0 w-16 h-16 flex items-center justify-center">
+                {newItemType === "folder" ? FALLBACK_DIR : FALLBACK_FILE}
+              </span>
+              <GridRenameInput
+                initialName={newItemType === "folder" ? "untitled folder" : "untitled file"}
+                isDir={newItemType === "folder"}
+                onConfirm={onNewItemConfirm ?? (() => Promise.resolve())}
+                onCancel={onNewItemCancel ?? (() => {})}
+              />
+            </div>
+          );
+        }
+        const { entry, index } = cell;
         const isSelected = index === selectedIndex && !newItemType;
         const isCut = cutPaths?.has(entry.path) ?? false;
-        const isCutHidden = isCut && collapsedPaths.has(entry.path);
         // Dim non-matching items during inline search so matches stand out relatively
         // (インライン検索中、非マッチアイテムをdimして相対的にマッチを目立たせる)
         const isDimmed = matchingPaths != null && !matchingPaths.has(entry.path) && !isSelected;
@@ -239,9 +331,9 @@ const GridView = forwardRef<HTMLDivElement, Props>(function GridView({
         const colorDef = entry.is_dir && entry.color_label ? getFolderColor(entry.color_label) : null;
 
         return (
-          <Fragment key={entry.path}>
             <div
-              ref={isSelected ? selectedRef : null}
+              key={entry.path}
+              data-entry-index={index}
               onMouseDown={(e) => handleMouseDown(e, entry, index)}
               onMouseEnter={() => setHoveredIndex(index)}
               onMouseLeave={() => setHoveredIndex(null)}
@@ -258,7 +350,6 @@ const GridView = forwardRef<HTMLDivElement, Props>(function GridView({
                 ${isCut ? "opacity-30" : ""}
                 ${isDimmed ? "opacity-30 pointer-events-none" : ""}
                 ${animClass}`}
-              style={isCutHidden ? { display: "none" } : undefined}
             >
               {thumbnailUrl ? (
                 entry.extension.toLowerCase() === "svg" ? (
@@ -297,25 +388,11 @@ const GridView = forwardRef<HTMLDivElement, Props>(function GridView({
                 </span>
               )}
             </div>
-
-            {/* Phantom cell for new folder/file — appears directly after the cursor cell
-                (新規アイテムの仮セルをカーソルセルの直後に挿入する) */}
-            {newItemType && newItemInsertAfterIndex === index && (
-              <div className="flex flex-col items-center gap-1 p-2 rounded-lg bg-blue-600/80 ring-2 ring-blue-400">
-                <span className="text-5xl leading-none shrink-0 w-16 h-16 flex items-center justify-center">
-                  {newItemType === "folder" ? FALLBACK_DIR : FALLBACK_FILE}
-                </span>
-                <GridRenameInput
-                  initialName={newItemType === "folder" ? "untitled folder" : "untitled file"}
-                  isDir={newItemType === "folder"}
-                  onConfirm={onNewItemConfirm ?? (() => Promise.resolve())}
-                  onCancel={onNewItemCancel ?? (() => {})}
-                />
-              </div>
-            )}
-          </Fragment>
         );
       })}
+        </div>
+      ))}
+      </div>
     </div>
   );
 });
