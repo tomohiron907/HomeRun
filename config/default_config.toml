@@ -74,6 +74,8 @@ open_in_terminal = "cmd+t"
 actions = "cmd+shift+x"
 # cmd+i: Share the selected file/folder via AirDrop
 airdrop = "cmd+i"
+# cmd+,: Open this config file in the system text editor
+settings = "cmd+,"
 
 # ── Fuzzy Finder (Cmd+Shift+F) ─────────────────────────────────────────────
 # Directories the fuzzy finder searches.

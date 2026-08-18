@@ -11,7 +11,7 @@ interface KeybindingOptions {
   openSelected: () => void;
   jumpTargets: Record<string, string>;
   jumpToDirectory: (path: string) => void;
-  operationBindings: { delete: string; copy: string; cut: string; paste: string; quick_look: string; rename: string; favorites: string; context_menu: string; new_folder: string; new_file: string; history: string; copy_path: string; grid_mode_toggle: string; fuzzy_finder: string; inline_search: string; open_in_terminal: string; actions: string; airdrop: string };
+  operationBindings: { delete: string; copy: string; cut: string; paste: string; quick_look: string; rename: string; favorites: string; context_menu: string; new_folder: string; new_file: string; history: string; copy_path: string; grid_mode_toggle: string; fuzzy_finder: string; inline_search: string; open_in_terminal: string; actions: string; airdrop: string; settings: string };
   copySelected: () => void;
   cutSelected: () => void;
   deleteSelected: () => void;
@@ -242,6 +242,15 @@ export function useKeybindings({
       if (matchesKeybinding(e, operationBindings.airdrop)) {
         e.preventDefault();
         onAirDrop();
+        return;
+      }
+
+      // Config-driven keybinding to open config.toml in the system text editor (default: Cmd+,)
+      // Invoked directly rather than via a callback prop because it touches no UI state
+      // (UI状態を伴わないためコールバックを介さず直接invokeする)
+      if (matchesKeybinding(e, operationBindings.settings)) {
+        e.preventDefault();
+        invoke("open_settings").catch(console.error);
         return;
       }
 

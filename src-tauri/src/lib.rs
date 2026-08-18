@@ -11,7 +11,7 @@ mod macos_preview;
 mod search_index;
 
 use tauri::{
-    menu::{Menu, MenuItem},
+    menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::TrayIconBuilder,
     Emitter, Manager,
 };
@@ -117,11 +117,17 @@ pub fn run() {
 
             // Use "Template" naming convention so macOS auto-inverts the icon for dark/light mode
             // (TemplateサフィックスによりmacOSがダーク/ライトモードで自動的に色を反転する)
+            let settings_item =
+                MenuItem::with_id(app, "settings", "Settings…", true, None::<&str>)?;
             let license_item =
                 MenuItem::with_id(app, "license", "License…", true, None::<&str>)?;
             let quit_item =
                 MenuItem::with_id(app, "quit", "Quit HomeRun", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&license_item, &quit_item])?;
+            let separator = PredefinedMenuItem::separator(app)?;
+            let menu = Menu::with_items(
+                app,
+                &[&settings_item, &license_item, &separator, &quit_item],
+            )?;
 
             // Decode grayscale template PNG to RGBA at startup because include_image! requires
             // RGBA format and macOS template icons are typically grayscale
@@ -144,6 +150,15 @@ pub fn run() {
                 .on_menu_event(|app, event| {
                     if event.id == "quit" {
                         app.exit(0);
+                    } else if event.id == "settings" {
+                        // The menu event handler is sync but open_settings does blocking I/O,
+                        // so it is dispatched onto the async runtime instead of blocking the UI thread
+                        // (メニューイベントは同期だがopen_settingsはブロッキングI/Oのため非同期ランタイムに逃がす)
+                        tauri::async_runtime::spawn(async {
+                            if let Err(e) = commands::open_settings().await {
+                                eprintln!("[HomeRun] failed to open settings: {e}");
+                            }
+                        });
                     } else if event.id == "license" {
                         // The window is hidden on blur in release builds, so it has to be
                         // brought back before the panel can be seen
@@ -191,6 +206,7 @@ pub fn run() {
             commands::exit_grid_window,
             commands::read_text_file,
             commands::open_in_terminal,
+            commands::open_settings,
             commands::airdrop_share,
             commands::list_actions,
             commands::run_action,

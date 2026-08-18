@@ -50,6 +50,7 @@ interface OperationKeybindings {
   open_in_terminal: string;
   actions: string;
   airdrop: string;
+  settings: string;
 }
 
 function App() {
@@ -196,7 +197,7 @@ function App() {
 
   const [jumpTargets, setJumpTargets] = useState<Record<string, string>>({});
   const [operationBindings, setOperationBindings] =
-    useState<OperationKeybindings>({ delete: "cmd+backspace", copy: "cmd+c", cut: "cmd+x", paste: "cmd+v", quick_look: "space", rename: "cmd+r", favorites: "cmd+g", context_menu: "cmd+j", new_folder: "cmd+shift+n", new_file: "cmd+n", history: "cmd+y", copy_path: "cmd+p", grid_mode_toggle: "tab", fuzzy_finder: "cmd+shift+f", inline_search: "cmd+f", open_in_terminal: "cmd+t", actions: "cmd+shift+x", airdrop: "cmd+i" });
+    useState<OperationKeybindings>({ delete: "cmd+backspace", copy: "cmd+c", cut: "cmd+x", paste: "cmd+v", quick_look: "space", rename: "cmd+r", favorites: "cmd+g", context_menu: "cmd+j", new_folder: "cmd+shift+n", new_file: "cmd+n", history: "cmd+y", copy_path: "cmd+p", grid_mode_toggle: "tab", fuzzy_finder: "cmd+shift+f", inline_search: "cmd+f", open_in_terminal: "cmd+t", actions: "cmd+shift+x", airdrop: "cmd+i", settings: "cmd+," });
 
   const {
     clipboard,

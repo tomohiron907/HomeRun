@@ -36,6 +36,7 @@ pub struct OperationKeybindingsDto {
     pub open_in_terminal: String,
     pub actions: String,
     pub airdrop: String,
+    pub settings: String,
 }
 
 #[derive(Serialize)]
@@ -223,6 +224,7 @@ pub fn get_operation_keybindings() -> OperationKeybindingsDto {
         open_in_terminal: kb.open_in_terminal,
         actions: kb.actions,
         airdrop: kb.airdrop,
+        settings: kb.settings,
     }
 }
 
@@ -1166,4 +1168,31 @@ pub fn set_watch_dir(
     *watcher.0.lock().map_err(|e| e.to_string())? = Some(debouncer);
 
     Ok(())
+}
+
+/// Open the user's config.toml in the system text editor.
+/// `open -t` is used instead of a plain `open` because .toml has no default handler on a
+/// clean macOS install, and where one exists it is usually an IDE rather than a quick editor.
+/// (.tomlは既定の関連付けが無いか重量級のIDEに割り当てられていることが多いため、-tでテキストエディタを指定する)
+#[tauri::command]
+pub async fn open_settings() -> Result<(), String> {
+    // load_or_init regenerates the file if the user deleted it, so the editor is never
+    // handed a path that does not exist (削除済みでも再生成されるため存在しないパスを渡さずに済む)
+    crate::config::load_or_init();
+    let path = crate::config::user_config_path();
+
+    tokio::task::spawn_blocking(move || {
+        let out = std::process::Command::new("open")
+            .arg("-t")
+            .arg(&path)
+            .output()
+            .map_err(|e| e.to_string())?;
+        if out.status.success() {
+            Ok(())
+        } else {
+            Err(String::from_utf8_lossy(&out.stderr).trim().to_string())
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
