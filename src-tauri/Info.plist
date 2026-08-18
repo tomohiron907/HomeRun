@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Tauri merges this file into the generated Info.plist. Only keys Tauri
+	     does not already derive from tauri.conf.json belong here
+	     (このファイルは生成された Info.plist にマージされる。tauri.conf.json から
+	      導出されないキーだけを書く) -->
+
+	<!-- Shown in the macOS consent dialog the first time HomeRun sends an
+	     AppleEvent (open_in_terminal, pick_app_to_open_with). Omitting this key
+	     makes macOS kill the process instead of prompting
+	     (このキーが無いと macOS は許可を求める代わりにプロセスを強制終了する) -->
+	<key>NSAppleEventsUsageDescription</key>
+	<string>HomeRun needs permission to control other apps so it can open the selected path in your terminal and hand files to the app you choose.</string>
+</dict>
+</plist>

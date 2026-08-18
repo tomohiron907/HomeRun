@@ -37,3 +37,16 @@ src-tauri/Cargo.lock
 # --- OS specific ---
 Thumbs.db
 desktop.ini
+
+# --- Code signing / 配布用シークレット ---
+# 誤コミットすると証明書の即時失効・再発行が必要になるため、拡張子ごと除外する
+# （.env.release は上の .env.* ルールで既にカバー済み）
+*.p12
+*.p8
+*.cer
+*.certSigningRequest
+# Tauri アップデータの秘密鍵。漏洩すると偽アップデートを配信可能になり、
+# 紛失すると既存ユーザーへ更新を届けられなくなる（鍵の差し替え手段がない）
+*.tauri-key
+
+docs/

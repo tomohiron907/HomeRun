@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- WKWebView's JavaScriptCore compiles JIT code at runtime, which Hardened
+	     Runtime blocks by default (WKWebView は実行時に JIT コードを生成するが、
+	     Hardened Runtime は既定でこれを禁止するため明示的に許可する) -->
+	<key>com.apple.security.cs.allow-jit</key>
+	<true/>
+
+	<!-- JavaScriptCore also maps writable-executable pages outside the JIT
+	     entitlement's scope; without this the webview crashes on launch
+	     (JIT 用エンタイトルメントだけでは足りず、これが無いと起動直後に落ちる) -->
+	<key>com.apple.security.cs.allow-unsigned-executable-memory</key>
+	<true/>
+
+	<!-- Required because open_in_terminal / pick_app_to_open_with drive other
+	     apps through osascript; without this the AppleEvent is denied outright
+	     instead of showing the TCC consent prompt
+	     (osascript 経由で他アプリを操作するため。無いと TCC の許可ダイアログすら
+	      出ず即座に拒否される) -->
+	<key>com.apple.security.automation.apple-events</key>
+	<true/>
+
+	<!-- NOTE: App Sandbox (com.apple.security.app-sandbox) is intentionally
+	     absent. HomeRun spawns bash for user actions and enumerates arbitrary
+	     paths, neither of which is possible under the sandbox. This is why we
+	     distribute with Developer ID + notarization rather than the Mac App
+	     Store (サンドボックスは意図的に付けていない。bash 実行と任意パス走査が
+	      不可能になるため。だから MAS ではなく Developer ID 配布を選んでいる) -->
+</dict>
+</plist>

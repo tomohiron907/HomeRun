@@ -15,6 +15,7 @@ import HistoryPopup from "./components/HistoryPopup";
 import ContextMenu from "./components/ContextMenu";
 import OpenWithMenu from "./components/OpenWithMenu";
 import ActionsMenu from "./components/ActionsMenu";
+import LicenseGate from "./components/LicenseGate";
 import type { FlyingItemData } from "./components/FlyingClone";
 import { useFileState } from "./hooks/useFileState";
 import { useKeybindings } from "./hooks/useKeybindings";
@@ -28,6 +29,7 @@ import type { FavoriteItem } from "./hooks/useFavoritesPopup";
 import { useHistoryPopup } from "./hooks/useHistoryPopup";
 import type { HistoryEntry } from "./hooks/useHistoryPopup";
 import { useContextMenu } from "./hooks/useContextMenu";
+import { useLicense } from "./hooks/useLicense";
 
 interface OperationKeybindings {
   delete: string;
@@ -75,6 +77,7 @@ function App() {
   const favoritesPopup = useFavoritesPopup();
   const historyPopup = useHistoryPopup();
   const contextMenu = useContextMenu();
+  const license = useLicense();
 
   const [isPreviewMode, setIsPreviewMode] = useState(false);
   const [isGridMode, setIsGridMode] = useState(false);
@@ -530,6 +533,7 @@ function App() {
     skipPaths: cutPaths,
     onOpenFuzzyFinder: fuzzyFinder.open,
     isFuzzyFinderOpen: fuzzyFinder.isOpen,
+    isLicenseModalOpen: license.isModalOpen,
     onOpenInlineSearch: inlineSearch.open,
     isInlineSearchOpen: inlineSearch.isOpen,
     isInlineSearchConfirmed: inlineSearch.isConfirmed,
@@ -584,7 +588,7 @@ function App() {
   const selectedEntry = entries[selectedIndex] ?? null;
 
   return (
-    <div className={`flex flex-col h-screen bg-zinc-900/5 text-zinc-100 font-mono select-none rounded-xl overflow-hidden border ${import.meta.env.DEV ? "border-2 border-blue-300" : "border-white/40"}`}>
+    <div className={`relative flex flex-col h-screen bg-zinc-900/5 text-zinc-100 font-mono select-none rounded-xl overflow-hidden border ${import.meta.env.DEV ? "border-2 border-blue-300" : "border-white/40"}`}>
       <div className="flex flex-1 overflow-hidden">
         {/* Hide parent column only in preview mode; grid mode keeps it as a navigation anchor
             (親カラムはプレビューモード時のみ非表示。グリッドモードではナビゲーションの基点として残す) */}
@@ -836,6 +840,16 @@ function App() {
           {toast.message}
         </div>
       )}
+      <LicenseGate
+        status={license.status}
+        error={license.error}
+        isActivating={license.isActivating}
+        onActivate={license.activate}
+        onDeactivate={license.deactivate}
+        onPurchase={license.openPurchasePage}
+        isPanelOpen={license.isPanelOpen}
+        onClosePanel={license.closePanel}
+      />
     </div>
   );
 }

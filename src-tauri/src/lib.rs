@@ -4,6 +4,7 @@ mod config;
 mod frecency;
 mod fs_ops;
 mod fs_watcher;
+mod license;
 mod macos_apps;
 mod macos_icon;
 mod macos_preview;
@@ -110,9 +111,11 @@ pub fn run() {
 
             // Use "Template" naming convention so macOS auto-inverts the icon for dark/light mode
             // (TemplateサフィックスによりmacOSがダーク/ライトモードで自動的に色を反転する)
+            let license_item =
+                MenuItem::with_id(app, "license", "License…", true, None::<&str>)?;
             let quit_item =
-                MenuItem::with_id(app, "quit", "HomeRun を終了", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&quit_item])?;
+                MenuItem::with_id(app, "quit", "Quit HomeRun", true, None::<&str>)?;
+            let menu = Menu::with_items(app, &[&license_item, &quit_item])?;
 
             // Decode grayscale template PNG to RGBA at startup because include_image! requires
             // RGBA format and macOS template icons are typically grayscale
@@ -135,6 +138,16 @@ pub fn run() {
                 .on_menu_event(|app, event| {
                     if event.id == "quit" {
                         app.exit(0);
+                    } else if event.id == "license" {
+                        // The window is hidden on blur in release builds, so it has to be
+                        // brought back before the panel can be seen
+                        // (リリースビルドではフォーカス喪失で非表示になるため、先にウィンドウを出す)
+                        if let Some(win) = app.get_webview_window("main") {
+                            win.center().ok();
+                            win.show().ok();
+                            win.set_focus().ok();
+                            win.emit("show-license-panel", ()).ok();
+                        }
                     }
                 })
                 .build(app)?;
@@ -176,6 +189,11 @@ pub fn run() {
             commands::list_actions,
             commands::run_action,
             commands::set_watch_dir,
+            license::license_status,
+            license::activate_license,
+            license::revalidate_license,
+            license::deactivate_license,
+            license::open_purchase_page,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
