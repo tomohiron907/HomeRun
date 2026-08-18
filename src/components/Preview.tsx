@@ -14,7 +14,7 @@ interface Props {
 }
 
 function formatDate(timestamp: number): string {
-  return new Date(timestamp * 1000).toLocaleDateString("ja-JP", {
+  return new Date(timestamp * 1000).toLocaleDateString(undefined, {
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -60,7 +60,7 @@ export default function Preview({ entry, className, icons, isPreviewMode }: Prop
             <img src={previewUrl} alt="" aria-hidden className="flex-1 object-contain p-4 min-h-0" />
           )
         ) : textContent !== null ? (
-          <pre className="flex-1 overflow-auto p-4 text-xs text-zinc-300 font-mono whitespace-pre-wrap break-words min-h-0">
+          <pre className="flex-1 overflow-auto p-4 text-xs text-zinc-300 font-mono whitespace-pre-wrap break-words min-h-0 select-text cursor-text">
             {textContent}
           </pre>
         ) : (

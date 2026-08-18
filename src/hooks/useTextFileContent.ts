@@ -1,22 +1,23 @@
 import { useState, useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { isPreviewable } from "./useFilePreview";
 import type { FileEntry } from "../types";
 
-const TEXT_EXTENSIONS = new Set([
-  "txt", "md", "rs", "ts", "tsx", "js", "jsx", "py", "toml", "json",
-  "yaml", "yml", "html", "css", "sh", "zsh", "bash", "rb", "go",
-  "java", "c", "cpp", "h", "swift", "xml", "csv", "log",
-]);
-
-function isTextFile(entry: FileEntry): boolean {
-  return !entry.is_dir && TEXT_EXTENSIONS.has(entry.extension.toLowerCase());
+// Attempt a text read for anything the image/PDF preview does not already handle.
+// An extension whitelist would miss extensionless files (LICENSE, Makefile), dotfiles
+// (FileEntry.extension is "" for both) and unknown types like .conf/.lock, so instead
+// the backend sniffs for binary content and the .catch below shows "No preview available".
+// (拡張子ホワイトリストでは拡張子なしファイルやドットファイルを取りこぼすため、
+//  画像/PDF以外は一律テキストとして試し、バイナリ判定はRust側に任せる)
+function isTextCandidate(entry: FileEntry): boolean {
+  return !entry.is_dir && !isPreviewable(entry);
 }
 
 export function useTextFileContent(entry: FileEntry | null, enabled: boolean): string | null {
   const [content, setContent] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!enabled || !entry || !isTextFile(entry)) {
+    if (!enabled || !entry || !isTextCandidate(entry)) {
       setContent(null);
       return;
     }

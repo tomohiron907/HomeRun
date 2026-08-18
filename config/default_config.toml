@@ -4,8 +4,8 @@
 
 [defaults]
 sort_by = "name" # name | modified | size | created | frecency
-# frecency: アクセス頻度と新しさを組み合わせたスコアで並び替え (z-shell スタイル)
-# ~/.config/HomeRun/frecency.json に自動保存。frecency 使用時は sort_order = "desc" を推奨。
+# frecency: sort by a score combining access frequency and recency (z-shell style).
+# Saved automatically to ~/.config/HomeRun/frecency.json. sort_order = "desc" is recommended with frecency.
 sort_order = "asc" # asc | desc
 dirs_first = true
 
@@ -29,8 +29,7 @@ sort_order = "desc"
 dirs_first = false
 
 # ── Jump shortcuts (g + key) ─────────────────────────────────────
-# g の後にキーを押すと、設定したディレクトリへ即座にジャンプします。
-# (Press g followed by a key to jump to the configured directory.)
+# Press g followed by a key to jump straight to the configured directory.
 #
 [jumps]
 h = "~/"
@@ -39,58 +38,56 @@ d = "~/Documents"
 c = "~/.config"
 
 [keybindings]
-# cmd+backspace: 選択中のファイル/ディレクトリをゴミ箱へ移動 (確認ダイアログあり) / Move selected item to Trash (with confirm dialog)
+# cmd+backspace: Move selected item to Trash (with confirm dialog)
 delete = "cmd+backspace"
-# cmd+c: 選択中のファイル/ディレクトリをコピー (Mac標準ショートカット) / Copy selected item (Mac-standard shortcut)
+# cmd+c: Copy selected item (Mac-standard shortcut)
 copy = "cmd+c"
-# cmd+x: 選択中のファイル/ディレクトリをカット (Mac標準ショートカット) / Cut selected item (Mac-standard shortcut)
+# cmd+x: Cut selected item (Mac-standard shortcut)
 cut = "cmd+x"
-# cmd+v: コピー/カットしたファイルを現在のディレクトリに貼り付け (Mac標準ショートカット) / Paste clipboard into current directory (Mac-standard shortcut)
+# cmd+v: Paste clipboard into the current directory (Mac-standard shortcut)
 paste = "cmd+v"
-# space: Quick Look プレビューをトグル / Toggle Quick Look preview
+# space: Toggle Quick Look preview
 quick_look = "space"
-# cmd+r: 選択中のアイテムをリネーム (Finder と同じショートカット) / Rename selected item (mirrors Finder)
+# cmd+r: Rename selected item (mirrors Finder)
 rename = "cmd+r"
-# cmd+g: お気に入りディレクトリのポップアップを開く / Open favorites directory popup
+# cmd+g: Open favorites directory popup
 favorites = "cmd+g"
-# cmd+j: コンテキストメニューを開く / Open context menu
+# cmd+j: Open context menu
 context_menu = "cmd+j"
-# cmd+shift+n: 新規フォルダを作成 (カーソル直下にインライン入力) / Create new folder inline
+# cmd+shift+n: Create a new folder inline, below the cursor
 new_folder = "cmd+shift+n"
-# cmd+n: 新規ファイルを作成 (カーソル直下にインライン入力) / Create new file inline
+# cmd+n: Create a new file inline, below the cursor
 new_file = "cmd+n"
-# cmd+y: 訪問済みディレクトリの履歴ポップアップを開く / Open visited-directory history popup
+# cmd+y: Open visited-directory history popup
 history = "cmd+y"
-# cmd+p: カーソル中のファイル/フォルダのパスをクリップボードにコピー / Copy selected item's path to clipboard
+# cmd+p: Copy the selected item's path to the clipboard
 copy_path = "cmd+p"
-# tab: グリッドモードをトグル (サムネイル俯瞰ビュー) / Toggle thumbnail grid view
+# tab: Toggle grid mode (thumbnail overview)
 grid_mode_toggle = "tab"
-# cmd+f: カレントディレクトリ内のファイル名フィルタ (インライン検索) / Filter filenames in current directory (inline search)
+# cmd+f: Filter filenames in the current directory (inline search)
 inline_search = "cmd+f"
-# cmd+shift+f: ディレクトリをまたぐグローバルなファジーファインダーを開く / Open global fuzzy finder across directories
+# cmd+shift+f: Open the global fuzzy finder across directories
 fuzzy_finder = "cmd+shift+f"
-# cmd+t: フォーカスしているディレクトリ (またはファイルの親) をターミナルで開く / Open focused directory (or file's parent) in terminal
+# cmd+t: Open the focused directory (or a file's parent) in the terminal
 open_in_terminal = "cmd+t"
-# cmd+shift+x: アクションメニューを開く (~/.config/HomeRun/actions/ のスクリプト一覧) / Open Actions menu (scripts in ~/.config/HomeRun/actions/)
+# cmd+shift+x: Open the Actions menu (scripts in ~/.config/HomeRun/actions/)
 actions = "cmd+shift+x"
-# cmd+i: 選択したファイル/フォルダを AirDrop で共有する / Share selected file/folder via AirDrop
+# cmd+i: Share the selected file/folder via AirDrop
 airdrop = "cmd+i"
 
 # ── Fuzzy Finder (Cmd+Shift+F) ─────────────────────────────────────────────
-# ファジーファインダーで優先検索するディレクトリを設定します。
+# Directories the fuzzy finder searches.
 #
 [fuzzy_finder]
-search_dirs = ["~"] # デフォルト: ホームディレクトリ
-# max_results = 100     # 最大表示件数
-# max_depth   = 5       # サブディレクトリの探索深度
+search_dirs = ["~"] # Default: home directory
+# max_results = 100     # Maximum number of results shown
+# max_depth   = 5       # How deep to walk into subdirectories
 
 # ── Favorites (favorites keybinding, default: Cmd+G) ───────────────────────
-# Cmd+G で表示するお気に入りディレクトリ。未設定時は下記4つがデフォルト。
-# (Directories shown in the Cmd+G favorites popup. Defaults to the 4 below if omitted.)
+# Directories shown in the Cmd+G favorites popup. Defaults to the 4 below if omitted.
 #
-# クラウドストレージはサービス名をそのまま書くと、接続中のときだけ Cloud セクションに表示されます。
-# (Add a cloud service name to show it only when connected.)
-# 対応サービス: "iCloud Drive" / "Google Drive" / "OneDrive"
+# Add a cloud service name as-is and it appears under the Cloud section only while connected.
+# Supported services: "iCloud Drive" / "Google Drive" / "OneDrive"
 #
 [favorites]
 directories = [
@@ -104,8 +101,7 @@ directories = [
 ]
 
 # ── Terminal (open_in_terminal keybinding, default: Cmd+T) ───────────────────
-# Cmd+T で開くターミナルのアプリケーションを設定します。
-# (Terminal application to open with Cmd+T. Defaults to "Terminal" if omitted.)
+# Terminal application to open with Cmd+T. Defaults to "Terminal" if omitted.
 #
 #[terminal]
 # app = "Terminal"   # Uncomment and change to use a different terminal (e.g. "iTerm", "Warp", "Ghostty")

@@ -1020,7 +1020,30 @@ pub async fn read_text_file(path: String) -> Result<String, String> {
         let f = std::fs::File::open(&path).map_err(|e| e.to_string())?;
         let mut buf = Vec::new();
         f.take(MAX_BYTES).read_to_end(&mut buf).map_err(|e| e.to_string())?;
-        Ok::<_, String>(String::from_utf8_lossy(&buf).into_owned())
+        let truncated = buf.len() as u64 == MAX_BYTES;
+
+        // The frontend hands us every non-image file, so reject binaries here rather than
+        // rendering a screen of U+FFFD. A NUL byte never appears in valid UTF-8 text.
+        // (フロントは画像以外を全て投げてくるため、文字化け表示を避けてここでバイナリを弾く)
+        if buf.contains(&0) {
+            return Err("binary file".to_string());
+        }
+
+        match String::from_utf8(buf) {
+            Ok(text) => Ok(text),
+            Err(e) => {
+                // A multi-byte codepoint sliced by the MAX_BYTES cut is expected; drop the
+                // partial tail. Invalid bytes anywhere earlier mean this is not UTF-8 text.
+                // (MAX_BYTESで切断された末尾の不完全な文字は許容し、それ以外は非テキストと判断する)
+                let valid = e.utf8_error().valid_up_to();
+                let bytes = e.into_bytes();
+                if truncated && bytes.len() - valid < 4 {
+                    Ok(String::from_utf8_lossy(&bytes[..valid]).into_owned())
+                } else {
+                    Err("binary file".to_string())
+                }
+            }
+        }
     })
     .await
     .map_err(|e| e.to_string())?

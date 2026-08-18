@@ -52,6 +52,12 @@ pub fn run() {
 
             #[cfg(target_os = "macos")]
             {
+                // The UI has no light palette, so pin the window to dark. Otherwise the
+                // UnderWindowBackground vibrancy follows the system appearance and paints
+                // a near-white backdrop behind near-white text under macOS light mode.
+                // (UIにライトパレットが無いため、ウィンドウを常にダーク外観に固定する)
+                window.set_theme(Some(tauri::Theme::Dark))?;
+
                 // Make webview background fully transparent so vibrancy shows through (WebView背景を完全透明にしてVibrancy効果を透過させる)
                 use tauri::window::Color;
                 window.set_background_color(Some(Color(0, 0, 0, 0)))?;

@@ -294,6 +294,15 @@ export function useKeybindings({
       // Mac-standard copy / cut / paste shortcuts, now config-driven (default: Cmd+C/X/V)
       // (Mac標準のコピー・カット・ペーストを設定可能にしたもの。デフォルトはCmd+C/X/V)
       if (matchesKeybinding(e, operationBindings.copy)) {
+        // Everything outside the preview pane is select-none, so a non-empty selection can
+        // only be preview text. Bail without preventDefault so WebKit performs the native
+        // text copy instead of this binding copying the file.
+        // (プレビュー以外はselect-noneのため、選択がある＝プレビュー内のテキスト。
+        //  preventDefaultせずに抜けてWebKit標準のテキストコピーに委ねる)
+        const textSelection = window.getSelection();
+        if (textSelection && !textSelection.isCollapsed && textSelection.toString().length > 0) {
+          return;
+        }
         e.preventDefault();
         copySelected();
         return;
