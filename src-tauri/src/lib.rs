@@ -31,7 +31,7 @@ pub fn run() {
 
             // Create ~/.config/HomeRun/config.toml on first launch if it doesn't exist
             // (初回起動時にデフォルト設定ファイルを生成する)
-            config::load_or_init();
+            let app_config = config::load_or_init();
 
             // Write default action scripts to ~/.config/HomeRun/actions/ on first launch
             // (初回起動時にデフォルトアクションスクリプトをアクションディレクトリに書き出す)
@@ -79,15 +79,25 @@ pub fn run() {
                 window.set_effects(effects)?;
             }
 
-            // Register Command+Space as a system-wide hotkey to toggle visibility,
+            // Register the configured system-wide hotkey to toggle visibility,
             // centering the window on each show so it always appears at screen center
-            // (Command+Spaceをグローバルホットキーとして登録し、表示のたびに画面中央に配置する)
+            // (設定されたグローバルホットキーを登録し、表示のたびに画面中央に配置する)
+            use std::str::FromStr;
             use tauri_plugin_global_shortcut::{
                 Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState,
             };
-            let shortcut = Shortcut::new(Some(Modifiers::SUPER), Code::Space);
+            // An unparsable string must not leave the app unreachable, so fall back to
+            // Command+Space rather than skipping registration
+            // (解析できない文字列でアプリが起動不能にならないようCommand+Spaceにフォールバックする)
+            let configured = &app_config.global_shortcut.toggle;
+            let shortcut = Shortcut::from_str(configured).unwrap_or_else(|e| {
+                eprintln!(
+                    "[HomeRun] invalid global_shortcut.toggle '{configured}' ({e}), using cmd+space"
+                );
+                Shortcut::new(Some(Modifiers::SUPER), Code::Space)
+            });
             let win_toggle = window.clone();
-            app.handle().global_shortcut().on_shortcut(
+            let registration = app.handle().global_shortcut().on_shortcut(
                 shortcut,
                 move |_app, _shortcut, event| {
                     if event.state() == ShortcutState::Pressed {
@@ -101,7 +111,13 @@ pub fn run() {
                         }
                     }
                 },
-            )?;
+            );
+            // A hotkey already claimed by another app (Spotlight, Raycast, …) must not
+            // abort startup — the tray menu still provides access
+            // (他アプリが占有中のホットキーでも起動を中断しない。トレイメニューから操作できる)
+            if let Err(e) = registration {
+                eprintln!("[HomeRun] failed to register global shortcut '{configured}': {e}");
+            }
 
             // Hide when focus is lost — skipped in dev builds so opening devtools
             // doesn't close the window (フォーカスを失ったら非表示にする — 開発ビルドではdevtoolsでウィンドウが閉じないよう無効化)

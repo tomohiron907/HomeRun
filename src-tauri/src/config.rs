@@ -124,6 +124,8 @@ struct RawAppConfig {
     favorites: RawFavoritesConfig,
     #[serde(default)]
     terminal: RawTerminalConfig,
+    #[serde(default)]
+    global_shortcut: RawGlobalShortcutConfig,
     // Path → color name (e.g. "orange") for folder icon tinting
     // (フォルダアイコンの色指定: パス → 色名)
     #[serde(default)]
@@ -161,6 +163,19 @@ struct RawTerminalConfig {
 #[derive(Debug, Clone)]
 pub struct TerminalConfig {
     pub app: String,
+}
+
+/// Fully-resolved global (system-wide) shortcut configuration; callers never
+/// need to deal with missing values after construction (解決済みのグローバルショートカット設定でOption処理不要)
+#[derive(Debug, Clone)]
+pub struct GlobalShortcutConfig {
+    /// Shortcut string in tauri-plugin-global-shortcut syntax, e.g. "cmd+space"
+    pub toggle: String,
+}
+
+#[derive(Debug, Deserialize, Default)]
+struct RawGlobalShortcutConfig {
+    toggle: Option<String>,
 }
 
 /// Fully-resolved favorites configuration; callers never need to deal with
@@ -205,6 +220,7 @@ pub struct AppConfig {
     pub fuzzy_finder: FuzzyFinderConfig,
     pub favorites: FavoritesConfig,
     pub terminal: TerminalConfig,
+    pub global_shortcut: GlobalShortcutConfig,
     // Normalised absolute path → color label (e.g. "orange") for folder icon tinting
     // (フォルダアイコン色指定: 正規化済みパス → 色名)
     pub folder_colors: HashMap<String, String>,
@@ -267,6 +283,7 @@ pub fn load_or_init() -> AppConfig {
                 fuzzy_finder: default_fuzzy_finder_config(),
                 favorites: default_favorites_config(),
                 terminal: resolve_terminal_config(RawTerminalConfig::default()),
+                global_shortcut: resolve_global_shortcut_config(RawGlobalShortcutConfig::default()),
                 folder_colors: HashMap::new(),
             }
         }
@@ -332,6 +349,7 @@ fn build_app_config(raw: RawAppConfig) -> AppConfig {
     let fuzzy_finder = resolve_fuzzy_finder_config(raw.fuzzy_finder);
     let favorites = resolve_favorites_config(raw.favorites);
     let terminal = resolve_terminal_config(raw.terminal);
+    let global_shortcut = resolve_global_shortcut_config(raw.global_shortcut);
 
     // Expand `~` in jump target values so users can write "~/Documents" in the config
     // (ジャンプ先パスで ~ 記法を使えるよう $HOME に展開する)
@@ -360,7 +378,14 @@ fn build_app_config(raw: RawAppConfig) -> AppConfig {
         fuzzy_finder,
         favorites,
         terminal,
+        global_shortcut,
         folder_colors,
+    }
+}
+
+fn resolve_global_shortcut_config(raw: RawGlobalShortcutConfig) -> GlobalShortcutConfig {
+    GlobalShortcutConfig {
+        toggle: raw.toggle.unwrap_or_else(|| "cmd+space".to_string()),
     }
 }
 
@@ -487,5 +512,42 @@ fn parse_sort_order(s: &str) -> Option<SortOrder> {
             eprintln!("[HomeRun] unknown sort_order value '{s}', falling back");
             None
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // The toggle string is handed straight to the global-shortcut parser, so the
+    // documented syntax must actually parse (設定文字列がプラグインのパーサで解釈できることを保証する)
+    #[test]
+    fn documented_global_shortcut_strings_parse() {
+        use std::str::FromStr;
+        use tauri_plugin_global_shortcut::Shortcut;
+        for s in [
+            "cmd+space",
+            "alt+space",
+            "ctrl+shift+space",
+            "cmd+shift+h",
+            "f12",
+            "cmdOrCtrl+space",
+        ] {
+            assert!(Shortcut::from_str(s).is_ok(), "failed to parse {s}");
+        }
+        assert!(Shortcut::from_str("nonsense+space").is_err());
+    }
+
+    #[test]
+    fn embedded_default_config_parses_and_sets_toggle() {
+        let raw: RawAppConfig = toml::from_str(DEFAULT_CONFIG).expect("default config parses");
+        let cfg = build_app_config(raw);
+        assert_eq!(cfg.global_shortcut.toggle, "cmd+space");
+    }
+
+    #[test]
+    fn missing_section_falls_back_to_cmd_space() {
+        let raw: RawAppConfig = toml::from_str("").unwrap();
+        assert_eq!(build_app_config(raw).global_shortcut.toggle, "cmd+space");
     }
 }

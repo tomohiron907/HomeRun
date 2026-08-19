@@ -77,6 +77,15 @@ airdrop = "cmd+i"
 # cmd+,: Open this config file in the system text editor
 settings = "cmd+,"
 
+# ── Global shortcut (system-wide) ──────────────────────────────────────────
+# Hotkey that shows/hides the HomeRun window from anywhere.
+# Examples: "cmd+space" / "alt+space" / "ctrl+shift+space" / "cmd+shift+h" / "f12"
+# Note: macOS assigns Cmd+Space to Spotlight by default. Either disable that in
+# System Settings > Keyboard > Keyboard Shortcuts > Spotlight, or pick another key here.
+#
+[global_shortcut]
+toggle = "cmd+space"
+
 # ── Fuzzy Finder (Cmd+Shift+F) ─────────────────────────────────────────────
 # Directories the fuzzy finder searches.
 #
