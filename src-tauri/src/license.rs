@@ -10,35 +10,39 @@ use std::sync::Mutex;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 // Dev builds always talk to the Polar sandbox and release builds to production, so
-// the sandbox→production switch can never be forgotten at release time
-// (開発ビルドは常にsandbox、リリースビルドは常に本番を向くようにして切り替え忘れを防ぐ)
-#[cfg(debug_assertions)]
+// the sandbox→production switch can never be forgotten at release time. The
+// `polar-sandbox` feature is the one deliberate escape hatch, used to smoke-test a
+// real release build (Keychain storage included) without charging a real card.
+// (開発ビルドは常にsandbox、リリースビルドは常に本番。polar-sandbox featureのみ例外で、
+//  Keychain保存を含む本物のリリースビルドを課金なしで検証するために使う)
+#[cfg(any(debug_assertions, feature = "polar-sandbox"))]
 const API_BASE: &str = "https://sandbox-api.polar.sh";
-#[cfg(not(debug_assertions))]
+#[cfg(not(any(debug_assertions, feature = "polar-sandbox")))]
 const API_BASE: &str = "https://api.polar.sh";
 
 // Not a secret — this is a public identifier used by the unauthenticated endpoints
 // (シークレットではない。認証不要エンドポイントで使う公開識別子)
-#[cfg(debug_assertions)]
+#[cfg(any(debug_assertions, feature = "polar-sandbox"))]
 const ORGANIZATION_ID: &str = "940bea1f-44c9-4fce-8fdd-98a28390ff2e";
-// TODO: replace once the production organization exists (本番Organization作成後に差し替える)
-#[cfg(not(debug_assertions))]
-const ORGANIZATION_ID: &str = "REPLACE_WITH_PRODUCTION_ORGANIZATION_ID";
+#[cfg(not(any(debug_assertions, feature = "polar-sandbox")))]
+const ORGANIZATION_ID: &str = "848ec3d8-dcfe-4932-980d-747935f53228";
 
-// The /redirect form is the one meant to be opened in a browser: it 302s to the real
-// checkout page, so the URL stays valid even if the checkout UI moves
-// (/redirect形式はブラウザで開く用。実際のチェックアウト画面へ302で転送されるためURLが変わっても壊れない)
-#[cfg(debug_assertions)]
+// Both forms redirect to the actual checkout page rather than being it, so the URL
+// survives Polar moving the checkout UI. Sandbox has no buy.polar.sh host, hence the
+// longer /redirect form there.
+// (どちらも実際のチェックアウト画面へ転送される形式なのでUI移転に強い。
+//  sandboxにはbuy.polar.shが無いため/redirect形式を使う)
+#[cfg(any(debug_assertions, feature = "polar-sandbox"))]
 const CHECKOUT_URL: &str = "https://sandbox-api.polar.sh/v1/checkout-links/polar_cl_Tek5HHAr4HX6Do7uuQbY3yk7O7Em33s3WSAbq0WECzc/redirect";
-// TODO: replace with the production Checkout Link (本番のCheckout Linkに差し替える)
-#[cfg(not(debug_assertions))]
-const CHECKOUT_URL: &str = "https://polar.sh/REPLACE_WITH_PRODUCTION_CHECKOUT_LINK";
+#[cfg(not(any(debug_assertions, feature = "polar-sandbox")))]
+const CHECKOUT_URL: &str =
+    "https://buy.polar.sh/polar_cl_NwWaZDUrgcgh3hjnB1w16hEcPRFr6WL4NOpRR0Q0cnX";
 
 // Keychain survives app deletion, unlike Application Support — otherwise a user could
 // reset the trial indefinitely by reinstalling
 // (Keychainはアプリを削除しても残る。Application Supportだと再インストールで試用期間が無限にリセットされる)
 #[cfg(not(debug_assertions))]
-const KEYCHAIN_SERVICE: &str = "com.homerun.app";
+const KEYCHAIN_SERVICE: &str = "jp.co.crosslayer.homerun";
 const LICENSE_ACCOUNT: &str = "license";
 const TRIAL_ACCOUNT: &str = "trial";
 
@@ -237,7 +241,9 @@ async fn polar_activate(key: &str, label: &str) -> Result<ActivationResponse, St
         200 => res.json().await.map_err(|e| e.to_string()),
         403 => Err("This license key has reached its activation limit.".into()),
         404 => Err("License key not found. Please check what you entered.".into()),
-        s => Err(format!("Unexpected response from the license server (HTTP {s})")),
+        s => Err(format!(
+            "Unexpected response from the license server (HTTP {s})"
+        )),
     }
 }
 
@@ -263,14 +269,20 @@ async fn polar_validate(key: &str, activation_id: &str) -> Result<ValidateRespon
             status: "revoked".into(),
             expires_at: None,
         }),
-        s => Err(format!("Unexpected response from the license server (HTTP {s})")),
+        s => Err(format!(
+            "Unexpected response from the license server (HTTP {s})"
+        )),
     }
 }
 
 // ── State ─────────────────────────────────────────────────────────────────────
 
 #[derive(Serialize, Clone, Debug)]
-#[serde(tag = "state", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "state",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
 pub enum LicenseState {
     Licensed { expires_at: Option<String> },
     Trial { days_left: i64 },
