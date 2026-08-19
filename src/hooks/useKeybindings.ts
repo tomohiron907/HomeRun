@@ -21,7 +21,7 @@ interface KeybindingOptions {
   skipPaths?: Set<string>;  // Paths to skip during j/k navigation (e.g. cut entries)
   onOpenFuzzyFinder: () => void;
   isFuzzyFinderOpen: boolean;
-  isLicenseModalOpen: boolean;
+  isBlockingModalOpen: boolean;
   onOpenInlineSearch: () => void;
   isInlineSearchOpen: boolean;
   isInlineSearchConfirmed: boolean;
@@ -91,7 +91,7 @@ export function useKeybindings({
   skipPaths,
   onOpenFuzzyFinder,
   isFuzzyFinderOpen,
-  isLicenseModalOpen,
+  isBlockingModalOpen,
   onOpenInlineSearch,
   isInlineSearchOpen,
   isInlineSearchConfirmed,
@@ -131,9 +131,9 @@ export function useKeybindings({
       // (ファジーファインダーが開いている間はナビゲーションをすべて無効にする)
       if (isFuzzyFinderOpen) return;
 
-      // The license modal blocks the app entirely, so no key should reach navigation
-      // (ライセンスモーダル表示中はアプリ全体をブロックするためキー操作を通さない)
-      if (isLicenseModalOpen) return;
+      // License and updater modals sit on top of the app, so no key should reach navigation
+      // (ライセンス／アップデータのモーダル表示中はキー操作をナビゲーションに通さない)
+      if (isBlockingModalOpen) return;
 
       // Navigation is disabled while inline search is in typing mode; confirmed mode allows navigation
       // (入力中のインライン検索はすべてのナビゲーションを無効にする。確定後は通常ナビゲーションを許可する)
@@ -540,7 +540,7 @@ export function useKeybindings({
     skipPaths,
     onOpenFuzzyFinder,
     isFuzzyFinderOpen,
-    isLicenseModalOpen,
+    isBlockingModalOpen,
     onOpenInlineSearch,
     isInlineSearchOpen,
     isInlineSearchConfirmed,

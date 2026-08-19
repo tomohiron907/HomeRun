@@ -16,6 +16,7 @@ import ContextMenu from "./components/ContextMenu";
 import OpenWithMenu from "./components/OpenWithMenu";
 import ActionsMenu from "./components/ActionsMenu";
 import LicenseGate from "./components/LicenseGate";
+import UpdatePrompt from "./components/UpdatePrompt";
 import type { FlyingItemData } from "./components/FlyingClone";
 import { useFileState } from "./hooks/useFileState";
 import { useKeybindings } from "./hooks/useKeybindings";
@@ -30,6 +31,7 @@ import { useHistoryPopup } from "./hooks/useHistoryPopup";
 import type { HistoryEntry } from "./hooks/useHistoryPopup";
 import { useContextMenu } from "./hooks/useContextMenu";
 import { useLicense } from "./hooks/useLicense";
+import { useUpdater } from "./hooks/useUpdater";
 
 interface OperationKeybindings {
   delete: string;
@@ -79,6 +81,7 @@ function App() {
   const historyPopup = useHistoryPopup();
   const contextMenu = useContextMenu();
   const license = useLicense();
+  const updater = useUpdater();
 
   const [isPreviewMode, setIsPreviewMode] = useState(false);
   const [isGridMode, setIsGridMode] = useState(false);
@@ -534,7 +537,7 @@ function App() {
     skipPaths: cutPaths,
     onOpenFuzzyFinder: fuzzyFinder.open,
     isFuzzyFinderOpen: fuzzyFinder.isOpen,
-    isLicenseModalOpen: license.isModalOpen,
+    isBlockingModalOpen: license.isModalOpen || updater.isModalOpen,
     onOpenInlineSearch: inlineSearch.open,
     isInlineSearchOpen: inlineSearch.isOpen,
     isInlineSearchConfirmed: inlineSearch.isConfirmed,
@@ -850,6 +853,13 @@ function App() {
         onPurchase={license.openPurchasePage}
         isPanelOpen={license.isPanelOpen}
         onClosePanel={license.closePanel}
+      />
+
+      <UpdatePrompt
+        state={updater.state}
+        isBusy={updater.isBusy}
+        onInstall={updater.install}
+        onDismiss={updater.dismiss}
       />
     </div>
   );

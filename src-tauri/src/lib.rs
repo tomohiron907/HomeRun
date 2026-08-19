@@ -19,6 +19,8 @@ use tauri::{
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_drag::init())
         .setup(|app| {
@@ -42,7 +44,9 @@ pub fn run() {
 
             // Register an empty search index; the frontend populates it on first open
             // (空のインデックスを登録しておき、フロントエンドが初回オープン時に構築する)
-            app.manage(std::sync::Mutex::new(crate::search_index::SearchIndex::new()));
+            app.manage(std::sync::Mutex::new(
+                crate::search_index::SearchIndex::new(),
+            ));
 
             // Register an empty watcher slot; set_watch_dir replaces it on each navigation.
             // (空スロットを登録しておき、ナビゲーションのたびにset_watch_dirが差し替える)
@@ -83,9 +87,9 @@ pub fn run() {
             };
             let shortcut = Shortcut::new(Some(Modifiers::SUPER), Code::Space);
             let win_toggle = window.clone();
-            app.handle()
-                .global_shortcut()
-                .on_shortcut(shortcut, move |_app, _shortcut, event| {
+            app.handle().global_shortcut().on_shortcut(
+                shortcut,
+                move |_app, _shortcut, event| {
                     if event.state() == ShortcutState::Pressed {
                         if win_toggle.is_visible().unwrap_or(false) {
                             win_toggle.hide().ok();
@@ -96,7 +100,8 @@ pub fn run() {
                             win_toggle.emit("window-shown", ()).ok();
                         }
                     }
-                })?;
+                },
+            )?;
 
             // Hide when focus is lost — skipped in dev builds so opening devtools
             // doesn't close the window (フォーカスを失ったら非表示にする — 開発ビルドではdevtoolsでウィンドウが閉じないよう無効化)
@@ -119,14 +124,25 @@ pub fn run() {
             // (TemplateサフィックスによりmacOSがダーク/ライトモードで自動的に色を反転する)
             let settings_item =
                 MenuItem::with_id(app, "settings", "Settings…", true, None::<&str>)?;
-            let license_item =
-                MenuItem::with_id(app, "license", "License…", true, None::<&str>)?;
-            let quit_item =
-                MenuItem::with_id(app, "quit", "Quit HomeRun", true, None::<&str>)?;
+            let license_item = MenuItem::with_id(app, "license", "License…", true, None::<&str>)?;
+            let update_item = MenuItem::with_id(
+                app,
+                "check-updates",
+                "Check for Updates…",
+                true,
+                None::<&str>,
+            )?;
+            let quit_item = MenuItem::with_id(app, "quit", "Quit HomeRun", true, None::<&str>)?;
             let separator = PredefinedMenuItem::separator(app)?;
             let menu = Menu::with_items(
                 app,
-                &[&settings_item, &license_item, &separator, &quit_item],
+                &[
+                    &settings_item,
+                    &license_item,
+                    &update_item,
+                    &separator,
+                    &quit_item,
+                ],
             )?;
 
             // Decode grayscale template PNG to RGBA at startup because include_image! requires
@@ -168,6 +184,16 @@ pub fn run() {
                             win.show().ok();
                             win.set_focus().ok();
                             win.emit("show-license-panel", ()).ok();
+                        }
+                    } else if event.id == "check-updates" {
+                        // Same reason as "license": a manual check reports its result in the
+                        // window, which is hidden on blur in release builds
+                        // (licenseと同理由。手動チェックの結果はウィンドウ内に出るため先に表示する)
+                        if let Some(win) = app.get_webview_window("main") {
+                            win.center().ok();
+                            win.show().ok();
+                            win.set_focus().ok();
+                            win.emit("check-for-updates", ()).ok();
                         }
                     }
                 })
