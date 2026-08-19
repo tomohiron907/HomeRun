@@ -4,17 +4,38 @@ use std::path::PathBuf;
 // The tuple is (filename, script_content).
 // (デフォルトスクリプトをコンパイル時に埋め込み、バイナリを自己完結させる)
 const DEFAULT_ACTIONS: &[(&str, &str)] = &[
-    ("copy_path_to_clipboard.sh", include_str!("../../actions/copy_path_to_clipboard.sh")),
-    ("reveal_in_finder.sh", include_str!("../../actions/reveal_in_finder.sh")),
-    ("convert_heic_to_png.sh", include_str!("../../actions/convert_heic_to_png.sh")),
-    ("make_executable.sh", include_str!("../../actions/make_executable.sh")),
-    ("open_with_vscode.sh", include_str!("../../actions/open_with_vscode.sh")),
-    ("compress_to_zip.sh", include_str!("../../actions/compress_to_zip.sh")),
+    (
+        "copy_path_to_clipboard.sh",
+        include_str!("../../actions/copy_path_to_clipboard.sh"),
+    ),
+    (
+        "reveal_in_finder.sh",
+        include_str!("../../actions/reveal_in_finder.sh"),
+    ),
+    (
+        "convert_heic_to_png.sh",
+        include_str!("../../actions/convert_heic_to_png.sh"),
+    ),
+    (
+        "make_executable.sh",
+        include_str!("../../actions/make_executable.sh"),
+    ),
+    (
+        "open_with_vscode.sh",
+        include_str!("../../actions/open_with_vscode.sh"),
+    ),
+    (
+        "compress_to_zip.sh",
+        include_str!("../../actions/compress_to_zip.sh"),
+    ),
 ];
 
 pub fn actions_dir() -> PathBuf {
     let home = std::env::var("HOME").unwrap_or_default();
-    PathBuf::from(home).join(".config").join("HomeRun").join("actions")
+    PathBuf::from(home)
+        .join(".config")
+        .join("HomeRun")
+        .join("actions")
 }
 
 /// Write default scripts to ~/.config/HomeRun/actions/ on first launch.

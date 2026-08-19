@@ -137,7 +137,8 @@ impl SearchIndex {
         scored.sort_unstable_by(|a, b| {
             let a_local = self.entries[a.1].parent_path == current_dir;
             let b_local = self.entries[b.1].parent_path == current_dir;
-            b_local.cmp(&a_local)
+            b_local
+                .cmp(&a_local)
                 .then_with(|| b.0.cmp(&a.0))
                 .then_with(|| self.entries[a.1].depth.cmp(&self.entries[b.1].depth))
         });
@@ -178,11 +179,7 @@ pub fn collect_paths(config: &FuzzyFinderConfig) -> Vec<IndexedEntry> {
         for entry in walker.filter_map(|e| e.ok()) {
             // Skip dot-files and dot-directories to keep the index focused on user content
             // (ドットファイル/ディレクトリをスキップしてユーザーコンテンツに絞る)
-            if entry
-                .file_name()
-                .to_string_lossy()
-                .starts_with('.')
-            {
+            if entry.file_name().to_string_lossy().starts_with('.') {
                 continue;
             }
 

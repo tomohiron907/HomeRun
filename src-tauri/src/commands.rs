@@ -62,12 +62,7 @@ pub async fn list_dir(
     // Only clone the store when frecency sorting is active to avoid unnecessary heap
     // allocation on every directory listing (非frecencyソート時の不要なクローンを避ける)
     let store_snapshot = if sort.sort_by == crate::config::SortBy::Frecency {
-        Some(
-            frecency
-                .lock()
-                .map_err(|e| e.to_string())?
-                .clone(),
-        )
+        Some(frecency.lock().map_err(|e| e.to_string())?.clone())
     } else {
         None
     };
@@ -75,9 +70,17 @@ pub async fn list_dir(
     // Offload blocking directory I/O so the async executor isn't stalled;
     // the Mutex guard must not be held across the await point, so we work with
     // a cloned snapshot instead (MutexガードをawaitをまたいでHoldしないようスナップショットを使う)
-    tokio::task::spawn_blocking(move || fs_ops::read_dir(&path, &sort, store_snapshot.as_ref(), &favorites, &folder_colors))
-        .await
-        .map_err(|e| e.to_string())?
+    tokio::task::spawn_blocking(move || {
+        fs_ops::read_dir(
+            &path,
+            &sort,
+            store_snapshot.as_ref(),
+            &favorites,
+            &folder_colors,
+        )
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -249,7 +252,11 @@ pub async fn list_actions() -> Result<Vec<ActionItem>, String> {
                 let filename = entry.file_name().to_string_lossy().into_owned();
                 let name = crate::actions::filename_to_display_name(&filename);
                 let path = entry.path().to_string_lossy().into_owned();
-                ActionItem { id: filename, name, path }
+                ActionItem {
+                    id: filename,
+                    name,
+                    path,
+                }
             })
             .collect();
         items.sort_by(|a, b| a.name.cmp(&b.name));
@@ -395,7 +402,12 @@ pub async fn check_paste_conflicts(srcs: Vec<String>, dest_dir: String) -> Vec<S
 // Returns the destination path so the frontend can refresh the exact directory and
 // select the newly-created copy (コピー先パスを返すことでフロントエンドが新しいファイルを選択できるようにする)
 #[tauri::command]
-pub async fn copy_file(src: String, dest_dir: String, conflict_mode: String, app: tauri::AppHandle) -> Result<String, String> {
+pub async fn copy_file(
+    src: String,
+    dest_dir: String,
+    conflict_mode: String,
+    app: tauri::AppHandle,
+) -> Result<String, String> {
     let app = app.clone();
     tokio::task::spawn_blocking(move || {
         use tauri::Emitter;
@@ -415,7 +427,8 @@ pub async fn copy_file(src: String, dest_dir: String, conflict_mode: String, app
                         .and_then(|a| std::fs::canonicalize(&dest).map(|b| a == b))
                         .unwrap_or(false);
                     if same {
-                        return dest.to_str()
+                        return dest
+                            .to_str()
                             .map(|s| s.to_string())
                             .ok_or_else(|| "path encoding error".to_string());
                     }
@@ -436,7 +449,9 @@ pub async fn copy_file(src: String, dest_dir: String, conflict_mode: String, app
                             format!("{stem}-{n}.{ext}")
                         };
                         dest = std::path::PathBuf::from(&dest_dir).join(candidate);
-                        if !dest.exists() { break; }
+                        if !dest.exists() {
+                            break;
+                        }
                         n += 1;
                     }
                 }
@@ -446,9 +461,25 @@ pub async fn copy_file(src: String, dest_dir: String, conflict_mode: String, app
         if src_path.is_dir() {
             // total_bytes=0 signals indeterminate (directory) to the frontend
             // (total_bytes=0でディレクトリの不確定プログレスをフロントエンドに伝える)
-            app.emit("paste-progress", PasteProgress { src: src.clone(), bytes_done: 0, total_bytes: 0 }).ok();
+            app.emit(
+                "paste-progress",
+                PasteProgress {
+                    src: src.clone(),
+                    bytes_done: 0,
+                    total_bytes: 0,
+                },
+            )
+            .ok();
             copy_dir_recursive(src_path, &dest)?;
-            app.emit("paste-progress", PasteProgress { src: src.clone(), bytes_done: 1, total_bytes: 1 }).ok();
+            app.emit(
+                "paste-progress",
+                PasteProgress {
+                    src: src.clone(),
+                    bytes_done: 1,
+                    total_bytes: 1,
+                },
+            )
+            .ok();
         } else {
             copy_file_with_progress(src_path, &dest, &src, &app)?;
         }
@@ -464,7 +495,12 @@ pub async fn copy_file(src: String, dest_dir: String, conflict_mode: String, app
 // Try atomic rename first; fall back to copy+delete for cross-device moves (EXDEV)
 // (同一ファイルシステムではrenameがアトミック、クロスデバイスの場合はコピー後に元を削除)
 #[tauri::command]
-pub async fn move_file(src: String, dest_dir: String, conflict_mode: String, app: tauri::AppHandle) -> Result<String, String> {
+pub async fn move_file(
+    src: String,
+    dest_dir: String,
+    conflict_mode: String,
+    app: tauri::AppHandle,
+) -> Result<String, String> {
     let app = app.clone();
     tokio::task::spawn_blocking(move || {
         use tauri::Emitter;
@@ -494,7 +530,9 @@ pub async fn move_file(src: String, dest_dir: String, conflict_mode: String, app
                             format!("{stem}-{n}.{ext}")
                         };
                         dest = std::path::PathBuf::from(&dest_dir).join(candidate);
-                        if !dest.exists() { break; }
+                        if !dest.exists() {
+                            break;
+                        }
                         n += 1;
                     }
                 }
@@ -506,12 +544,36 @@ pub async fn move_file(src: String, dest_dir: String, conflict_mode: String, app
         if std::fs::rename(src_path, &dest).is_ok() {
             // Instant rename — emit 100% so the frontend progress bar completes
             // (rename成功時はフロントエンドのプログレスバーを即座に完了させる)
-            app.emit("paste-progress", PasteProgress { src: src.clone(), bytes_done: 1, total_bytes: 1 }).ok();
+            app.emit(
+                "paste-progress",
+                PasteProgress {
+                    src: src.clone(),
+                    bytes_done: 1,
+                    total_bytes: 1,
+                },
+            )
+            .ok();
         } else if src_path.is_dir() {
-            app.emit("paste-progress", PasteProgress { src: src.clone(), bytes_done: 0, total_bytes: 0 }).ok();
+            app.emit(
+                "paste-progress",
+                PasteProgress {
+                    src: src.clone(),
+                    bytes_done: 0,
+                    total_bytes: 0,
+                },
+            )
+            .ok();
             copy_dir_recursive(src_path, &dest)?;
             std::fs::remove_dir_all(src_path).map_err(|e| e.to_string())?;
-            app.emit("paste-progress", PasteProgress { src: src.clone(), bytes_done: 1, total_bytes: 1 }).ok();
+            app.emit(
+                "paste-progress",
+                PasteProgress {
+                    src: src.clone(),
+                    bytes_done: 1,
+                    total_bytes: 1,
+                },
+            )
+            .ok();
         } else {
             copy_file_with_progress(src_path, &dest, &src, &app)?;
             std::fs::remove_file(src_path).map_err(|e| e.to_string())?;
@@ -560,7 +622,13 @@ pub fn get_favorites() -> Vec<FavoriteItemDto> {
                 .unwrap_or(path)
                 .to_string();
             let color_label = folder_colors.get(path).cloned().unwrap_or_default();
-            FavoriteItemDto { name, path: path.clone(), is_volume: false, is_cloud: false, color_label }
+            FavoriteItemDto {
+                name,
+                path: path.clone(),
+                is_volume: false,
+                is_cloud: false,
+                color_label,
+            }
         })
         .collect();
 
@@ -624,7 +692,13 @@ fn list_removable_volumes() -> Vec<FavoriteItemDto> {
         .map(|entry| {
             let name = entry.file_name().to_string_lossy().into_owned();
             let path = entry.path().to_string_lossy().into_owned();
-            FavoriteItemDto { name, path, is_volume: true, is_cloud: false, color_label: String::new() }
+            FavoriteItemDto {
+                name,
+                path,
+                is_volume: true,
+                is_cloud: false,
+                color_label: String::new(),
+            }
         })
         .collect();
 
@@ -643,7 +717,13 @@ fn detect_cloud_service(name: &str, home: &str) -> Option<FavoriteItemDto> {
         "iCloud Drive" => {
             let path = format!("{home}/Library/Mobile Documents/com~apple~CloudDocs");
             if is_connected_cloud_dir(&path) {
-                Some(FavoriteItemDto { name: name.to_string(), path, is_volume: false, is_cloud: true, color_label: String::new() })
+                Some(FavoriteItemDto {
+                    name: name.to_string(),
+                    path,
+                    is_volume: false,
+                    is_cloud: true,
+                    color_label: String::new(),
+                })
             } else {
                 None
             }
@@ -653,7 +733,8 @@ fn detect_cloud_service(name: &str, home: &str) -> Option<FavoriteItemDto> {
             // and places synced content under a locale-specific sub-directory
             // (Googleドライブはアカウント名付きのサブディレクトリ配下にロケール依存の名前で配置される)
             let cloud_dir = format!("{home}/Library/CloudStorage");
-            let entry = std::fs::read_dir(&cloud_dir).ok()?
+            let entry = std::fs::read_dir(&cloud_dir)
+                .ok()?
                 .filter_map(|e| e.ok())
                 .find(|e| e.file_name().to_string_lossy().starts_with("GoogleDrive-"))?;
             let base = entry.path();
@@ -678,7 +759,13 @@ fn detect_cloud_service(name: &str, home: &str) -> Option<FavoriteItemDto> {
                 .map(|p| p.to_string_lossy().into_owned())
                 .unwrap_or_else(|| base.to_string_lossy().into_owned());
             if is_connected_cloud_dir(&path) {
-                Some(FavoriteItemDto { name: name.to_string(), path, is_volume: false, is_cloud: true, color_label: String::new() })
+                Some(FavoriteItemDto {
+                    name: name.to_string(),
+                    path,
+                    is_volume: false,
+                    is_cloud: true,
+                    color_label: String::new(),
+                })
             } else {
                 None
             }
@@ -687,12 +774,19 @@ fn detect_cloud_service(name: &str, home: &str) -> Option<FavoriteItemDto> {
             // OneDrive lives in ~/Library/CloudStorage/OneDrive-<tenant>/
             // (OneDriveはテナント名付きのサブディレクトリに配置される)
             let cloud_dir = format!("{home}/Library/CloudStorage");
-            let entry = std::fs::read_dir(&cloud_dir).ok()?
+            let entry = std::fs::read_dir(&cloud_dir)
+                .ok()?
                 .filter_map(|e| e.ok())
                 .find(|e| e.file_name().to_string_lossy().starts_with("OneDrive-"))?;
             let path = entry.path().to_string_lossy().into_owned();
             if is_connected_cloud_dir(&path) {
-                Some(FavoriteItemDto { name: name.to_string(), path, is_volume: false, is_cloud: true, color_label: String::new() })
+                Some(FavoriteItemDto {
+                    name: name.to_string(),
+                    path,
+                    is_volume: false,
+                    is_cloud: true,
+                    color_label: String::new(),
+                })
             } else {
                 None
             }
@@ -796,10 +890,9 @@ pub async fn build_search_index(
     }
 
     let cfg = config.clone();
-    let entries =
-        tokio::task::spawn_blocking(move || crate::search_index::collect_paths(&cfg))
-            .await
-            .map_err(|e| e.to_string())?;
+    let entries = tokio::task::spawn_blocking(move || crate::search_index::collect_paths(&cfg))
+        .await
+        .map_err(|e| e.to_string())?;
 
     let count = entries.len();
     index
@@ -828,7 +921,11 @@ pub fn fuzzy_search(
     // Enrich color_label from config after scoring since search_index has no config access
     // (search_indexはconfig非依存にするためスコアリング後にcolor_labelをenrichする)
     for r in &mut results {
-        r.color_label = config.folder_colors.get(&r.path).cloned().unwrap_or_default();
+        r.color_label = config
+            .folder_colors
+            .get(&r.path)
+            .cloned()
+            .unwrap_or_default();
     }
     Ok(results)
 }
@@ -1021,7 +1118,9 @@ pub async fn read_text_file(path: String) -> Result<String, String> {
         use std::io::Read;
         let f = std::fs::File::open(&path).map_err(|e| e.to_string())?;
         let mut buf = Vec::new();
-        f.take(MAX_BYTES).read_to_end(&mut buf).map_err(|e| e.to_string())?;
+        f.take(MAX_BYTES)
+            .read_to_end(&mut buf)
+            .map_err(|e| e.to_string())?;
         let truncated = buf.len() as u64 == MAX_BYTES;
 
         // The frontend hands us every non-image file, so reject binaries here rather than
@@ -1063,11 +1162,15 @@ fn copy_file_with_progress(
     use tauri::Emitter;
 
     let total_bytes = src.metadata().map(|m| m.len()).unwrap_or(0);
-    app.emit("paste-progress", PasteProgress {
-        src: src_key.to_string(),
-        bytes_done: 0,
-        total_bytes,
-    }).ok();
+    app.emit(
+        "paste-progress",
+        PasteProgress {
+            src: src_key.to_string(),
+            bytes_done: 0,
+            total_bytes,
+        },
+    )
+    .ok();
 
     let mut reader = std::fs::File::open(src).map_err(|e| e.to_string())?;
     let mut writer = std::fs::File::create(dest).map_err(|e| e.to_string())?;
@@ -1084,22 +1187,30 @@ fn copy_file_with_progress(
         writer.write_all(&buf[..n]).map_err(|e| e.to_string())?;
         bytes_done += n as u64;
         if bytes_done - last_reported >= REPORT_INTERVAL {
-            app.emit("paste-progress", PasteProgress {
-                src: src_key.to_string(),
-                bytes_done,
-                total_bytes,
-            }).ok();
+            app.emit(
+                "paste-progress",
+                PasteProgress {
+                    src: src_key.to_string(),
+                    bytes_done,
+                    total_bytes,
+                },
+            )
+            .ok();
             last_reported = bytes_done;
         }
     }
 
     // Always emit 100% at the end regardless of throttle state
     // (スロットル状態に関わらず必ず100%を送信する)
-    app.emit("paste-progress", PasteProgress {
-        src: src_key.to_string(),
-        bytes_done: total_bytes,
-        total_bytes,
-    }).ok();
+    app.emit(
+        "paste-progress",
+        PasteProgress {
+            src: src_key.to_string(),
+            bytes_done: total_bytes,
+            total_bytes,
+        },
+    )
+    .ok();
 
     Ok(())
 }
@@ -1127,8 +1238,8 @@ pub fn set_watch_dir(
     watcher: tauri::State<'_, crate::fs_watcher::WatcherState>,
     app: tauri::AppHandle,
 ) -> Result<(), String> {
-    use notify_debouncer_mini::notify::RecursiveMode;
     use notify_debouncer_mini::new_debouncer;
+    use notify_debouncer_mini::notify::RecursiveMode;
     use std::time::Duration;
 
     use tauri::Emitter;

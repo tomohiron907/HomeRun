@@ -14,7 +14,7 @@ pub struct FileEntry {
     pub is_dir: bool,
     pub size: u64,
     pub modified: u64, // Unix timestamp in seconds
-    pub created: u64,  // Unix timestamp in seconds; 0 on platforms that don't expose ctime (Linux ext4 など一部プラットフォームはctime非対応のため0にフォールバック)
+    pub created: u64, // Unix timestamp in seconds; 0 on platforms that don't expose ctime (Linux ext4 など一部プラットフォームはctime非対応のため0にフォールバック)
     pub extension: String,
     pub is_favorite: bool,
     pub color_label: String, // empty = default folder color (空文字列 = デフォルト色)

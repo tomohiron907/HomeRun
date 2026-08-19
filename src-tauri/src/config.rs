@@ -300,15 +300,30 @@ fn build_app_config(raw: RawAppConfig) -> AppConfig {
         quick_look: raw.keybindings.quick_look.unwrap_or(defaults_kb.quick_look),
         rename: raw.keybindings.rename.unwrap_or(defaults_kb.rename),
         favorites: raw.keybindings.favorites.unwrap_or(defaults_kb.favorites),
-        context_menu: raw.keybindings.context_menu.unwrap_or(defaults_kb.context_menu),
+        context_menu: raw
+            .keybindings
+            .context_menu
+            .unwrap_or(defaults_kb.context_menu),
         new_folder: raw.keybindings.new_folder.unwrap_or(defaults_kb.new_folder),
         new_file: raw.keybindings.new_file.unwrap_or(defaults_kb.new_file),
         history: raw.keybindings.history.unwrap_or(defaults_kb.history),
         copy_path: raw.keybindings.copy_path.unwrap_or(defaults_kb.copy_path),
-        grid_mode_toggle: raw.keybindings.grid_mode_toggle.unwrap_or(defaults_kb.grid_mode_toggle),
-        fuzzy_finder: raw.keybindings.fuzzy_finder.unwrap_or(defaults_kb.fuzzy_finder),
-        inline_search: raw.keybindings.inline_search.unwrap_or(defaults_kb.inline_search),
-        open_in_terminal: raw.keybindings.open_in_terminal.unwrap_or(defaults_kb.open_in_terminal),
+        grid_mode_toggle: raw
+            .keybindings
+            .grid_mode_toggle
+            .unwrap_or(defaults_kb.grid_mode_toggle),
+        fuzzy_finder: raw
+            .keybindings
+            .fuzzy_finder
+            .unwrap_or(defaults_kb.fuzzy_finder),
+        inline_search: raw
+            .keybindings
+            .inline_search
+            .unwrap_or(defaults_kb.inline_search),
+        open_in_terminal: raw
+            .keybindings
+            .open_in_terminal
+            .unwrap_or(defaults_kb.open_in_terminal),
         actions: raw.keybindings.actions.unwrap_or(defaults_kb.actions),
         airdrop: raw.keybindings.airdrop.unwrap_or(defaults_kb.airdrop),
         settings: raw.keybindings.settings.unwrap_or(defaults_kb.settings),

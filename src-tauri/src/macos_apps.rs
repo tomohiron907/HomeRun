@@ -38,7 +38,10 @@ pub fn apps_for_path(file_path: &str) -> Result<Vec<AppInfo>, String> {
             .unwrap_or(&path_str)
             .to_string();
 
-        apps.push(AppInfo { name, path: path_str });
+        apps.push(AppInfo {
+            name,
+            path: path_str,
+        });
     }
     Ok(apps)
 }

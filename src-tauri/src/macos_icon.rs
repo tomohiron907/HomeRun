@@ -18,8 +18,8 @@ pub fn icon_for_path(path: &str) -> Result<String, String> {
         .TIFFRepresentation()
         .ok_or("TIFFRepresentation returned nil")?;
 
-    let bitmap = NSBitmapImageRep::imageRepWithData(&tiff)
-        .ok_or("imageRepWithData returned nil")?;
+    let bitmap =
+        NSBitmapImageRep::imageRepWithData(&tiff).ok_or("imageRepWithData returned nil")?;
     let properties = NSDictionary::new();
     let png = unsafe {
         bitmap.representationUsingType_properties(NSBitmapImageFileType::PNG, &properties)
