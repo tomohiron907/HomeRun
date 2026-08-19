@@ -1,105 +1,105 @@
-# HomeRun Configuration
-# This file is copied to ~/.config/HomeRun/config.toml on first launch.
-# Edit that copy to customize behavior; changes here only take effect on reinstall.
+# ═══════════════════════════════════════════════════════════════════════════
+#  HomeRun — Configuration
+# ═══════════════════════════════════════════════════════════════════════════
+#  Location : ~/.config/HomeRun/config.toml  (this file is copied there on
+#             first launch; editing the bundled copy has no effect afterwards)
+#  Reload   : restart HomeRun after editing  (Cmd+, opens this file)
+#  Paths    : "~" is expanded to your home directory
+#
+#  Sections
+#    [global_shortcut]  system-wide hotkey that shows / hides HomeRun
+#    [defaults]         sort order applied to every directory
+#    [directories]      per-directory sort overrides
+#    [folder_colors]    folder icon color per directory
+#    [jumps]            g + key jump targets
+#    [favorites]        entries in the favorites popup
+#    [fuzzy_finder]     roots searched by the global fuzzy finder
+#    [terminal]         terminal app used by open_in_terminal
+#    [keybindings]      in-app shortcuts
+# ═══════════════════════════════════════════════════════════════════════════
+
+
+# ───────────────────────────────────────────────────────────────────────────
+#  Global shortcut — show / hide HomeRun from anywhere
+# ───────────────────────────────────────────────────────────────────────────
+#  Modifiers : cmd (= command / super), ctrl, alt (= option), shift, cmdOrCtrl
+#  Keys      : a-z, 0-9, space, tab, enter, backspace, escape, f1-f12,
+#              up / down / left / right, comma, period, slash, semicolon,
+#              quote, minus, equal, bracketleft, bracketright, backquote
+#  Examples  : "cmd+space" / "alt+space" / "ctrl+shift+space" / "f12"
+#
+#  Note: macOS gives Cmd+Space to Spotlight. Either turn that off in
+#        System Settings > Keyboard > Keyboard Shortcuts > Spotlight,
+#        or pick a different key here.
+
+[global_shortcut]
+toggle = "cmd+space"
+
+
+# ───────────────────────────────────────────────────────────────────────────
+#  Defaults — sort order applied to every directory
+# ───────────────────────────────────────────────────────────────────────────
+#  sort_by    : name | modified | size | created | frecency
+#               frecency = access frequency + recency (z-shell style), saved
+#               to ~/.config/HomeRun/frecency.json. Pair it with "desc".
+#  sort_order : asc | desc
+#  dirs_first : true = directories are listed before files
 
 [defaults]
-sort_by = "name" # name | modified | size | created | frecency
-# frecency: sort by a score combining access frequency and recency (z-shell style).
-# Saved automatically to ~/.config/HomeRun/frecency.json. sort_order = "desc" is recommended with frecency.
-sort_order = "asc" # asc | desc
+sort_by    = "name"
+sort_order = "asc"
 dirs_first = true
 
-# Per-directory overrides — omitted fields fall back to [defaults].
-# Uncomment and edit an example below, then restart HomeRun.
-# ~ is expanded to your home directory.
+
+# ───────────────────────────────────────────────────────────────────────────
+#  Directories — per-directory overrides
+# ───────────────────────────────────────────────────────────────────────────
+#  One table per directory. Omitted fields fall back to [defaults].
+
+[directories."~"]
+sort_by    = "frecency"
+sort_order = "desc"
+dirs_first = false
 
 [directories."~/Downloads"]
-sort_by = "modified"
+sort_by    = "modified"
 sort_order = "desc"
 dirs_first = false
 
 [directories."~/Documents"]
-sort_by = "frecency"
+sort_by    = "frecency"
 sort_order = "desc"
 dirs_first = false
 
-[directories."~"]
-sort_by = "frecency"
-sort_order = "desc"
-dirs_first = false
 
-# ── Jump shortcuts (g + key) ─────────────────────────────────────
-# Press g followed by a key to jump straight to the configured directory.
-#
+# ───────────────────────────────────────────────────────────────────────────
+#  Folder colors — icon color per directory
+# ───────────────────────────────────────────────────────────────────────────
+#  red | orange | yellow | green | teal | blue (default) | purple | pink | gray
+
+[folder_colors]
+"~/Downloads" = "blue"
+"~/Documents" = "blue"
+
+
+# ───────────────────────────────────────────────────────────────────────────
+#  Jumps — press g then a key to jump straight to a directory
+# ───────────────────────────────────────────────────────────────────────────
+
 [jumps]
 h = "~/"
 w = "~/Downloads"
 d = "~/Documents"
 c = "~/.config"
 
-[keybindings]
-# cmd+backspace: Move selected item to Trash (with confirm dialog)
-delete = "cmd+backspace"
-# cmd+c: Copy selected item (Mac-standard shortcut)
-copy = "cmd+c"
-# cmd+x: Cut selected item (Mac-standard shortcut)
-cut = "cmd+x"
-# cmd+v: Paste clipboard into the current directory (Mac-standard shortcut)
-paste = "cmd+v"
-# space: Toggle Quick Look preview
-quick_look = "space"
-# cmd+r: Rename selected item (mirrors Finder)
-rename = "cmd+r"
-# cmd+g: Open favorites directory popup
-favorites = "cmd+g"
-# cmd+j: Open context menu
-context_menu = "cmd+j"
-# cmd+shift+n: Create a new folder inline, below the cursor
-new_folder = "cmd+shift+n"
-# cmd+n: Create a new file inline, below the cursor
-new_file = "cmd+n"
-# cmd+y: Open visited-directory history popup
-history = "cmd+y"
-# cmd+p: Copy the selected item's path to the clipboard
-copy_path = "cmd+p"
-# tab: Toggle grid mode (thumbnail overview)
-grid_mode_toggle = "tab"
-# cmd+f: Filter filenames in the current directory (inline search)
-inline_search = "cmd+f"
-# cmd+shift+f: Open the global fuzzy finder across directories
-fuzzy_finder = "cmd+shift+f"
-# cmd+t: Open the focused directory (or a file's parent) in the terminal
-open_in_terminal = "cmd+t"
-# cmd+shift+x: Open the Actions menu (scripts in ~/.config/HomeRun/actions/)
-actions = "cmd+shift+x"
-# cmd+i: Share the selected file/folder via AirDrop
-airdrop = "cmd+i"
-# cmd+,: Open this config file in the system text editor
-settings = "cmd+,"
 
-# ── Global shortcut (system-wide) ──────────────────────────────────────────
-# Hotkey that shows/hides the HomeRun window from anywhere.
-# Examples: "cmd+space" / "alt+space" / "ctrl+shift+space" / "cmd+shift+h" / "f12"
-# Note: macOS assigns Cmd+Space to Spotlight by default. Either disable that in
-# System Settings > Keyboard > Keyboard Shortcuts > Spotlight, or pick another key here.
-#
-[global_shortcut]
-toggle = "cmd+space"
+# ───────────────────────────────────────────────────────────────────────────
+#  Favorites — entries in the favorites popup (keybinding: favorites)
+# ───────────────────────────────────────────────────────────────────────────
+#  Falls back to the four directories below when omitted.
+#  A cloud service name written as-is appears under the Cloud section while
+#  it is connected. Supported: "iCloud Drive" / "Google Drive" / "OneDrive"
 
-# ── Fuzzy Finder (Cmd+Shift+F) ─────────────────────────────────────────────
-# Directories the fuzzy finder searches.
-#
-[fuzzy_finder]
-search_dirs = ["~"] # Default: home directory
-# max_results = 100     # Maximum number of results shown
-# max_depth   = 5       # How deep to walk into subdirectories
-
-# ── Favorites (favorites keybinding, default: Cmd+G) ───────────────────────
-# Directories shown in the Cmd+G favorites popup. Defaults to the 4 below if omitted.
-#
-# Add a cloud service name as-is and it appears under the Cloud section only while connected.
-# Supported services: "iCloud Drive" / "Google Drive" / "OneDrive"
-#
 [favorites]
 directories = [
     "~/Applications",
@@ -111,15 +111,56 @@ directories = [
     # "OneDrive",
 ]
 
-# ── Terminal (open_in_terminal keybinding, default: Cmd+T) ───────────────────
-# Terminal application to open with Cmd+T. Defaults to "Terminal" if omitted.
-#
-#[terminal]
-# app = "Terminal"   # Uncomment and change to use a different terminal (e.g. "iTerm", "Warp", "Ghostty")
+
+# ───────────────────────────────────────────────────────────────────────────
+#  Fuzzy finder — global search (keybinding: fuzzy_finder)
+# ───────────────────────────────────────────────────────────────────────────
+
+[fuzzy_finder]
+search_dirs = ["~"]   # Directories the fuzzy finder walks
+# max_results = 100   # Maximum number of results shown
+# max_depth   = 5     # How deep to walk into subdirectories
 
 
-# Folder Colors 
-# red, orange, yellow, green, teal, blue (default), purple, pink, gray
-[folder_colors]
-"~/Downloads" = "blue"
-"~/Documents" = "blue"
+# ───────────────────────────────────────────────────────────────────────────
+#  Terminal — app opened by open_in_terminal
+# ───────────────────────────────────────────────────────────────────────────
+#  Defaults to "Terminal" when omitted, e.g. "iTerm", "Warp", "Ghostty"
+
+# [terminal]
+# app = "Terminal"
+
+
+# ───────────────────────────────────────────────────────────────────────────
+#  Keybindings — in-app shortcuts
+# ───────────────────────────────────────────────────────────────────────────
+#  Same key syntax as [global_shortcut]. hjkl navigation is fixed and cannot
+#  be remapped here. Omitted entries keep the default shown below.
+
+[keybindings]
+# ── File operations ──
+delete     = "cmd+backspace"      # Move to Trash (with confirmation dialog)
+copy       = "cmd+c"              # Copy the selected item
+cut        = "cmd+x"              # Cut the selected item
+paste      = "cmd+v"              # Paste into the current directory
+rename     = "cmd+r"              # Rename the selected item
+new_folder = "cmd+shift+n"        # Create a folder inline, below the cursor
+new_file   = "cmd+n"              # Create a file inline, below the cursor
+copy_path  = "cmd+p"              # Copy the selected item's path
+airdrop    = "cmd+i"              # Share the selected item via AirDrop
+
+# ── Search & navigation ──
+inline_search = "cmd+f"           # Filter filenames in the current directory
+fuzzy_finder  = "cmd+shift+f"     # Global fuzzy finder over [fuzzy_finder]
+favorites     = "cmd+g"           # Favorites popup
+history       = "cmd+y"           # Visited-directory history popup
+
+# ── View ──
+quick_look       = "space"        # Toggle Quick Look preview
+grid_mode_toggle = "tab"          # Toggle thumbnail grid view
+
+# ── Menus & system ──
+context_menu     = "cmd+j"        # Context menu
+actions          = "cmd+shift+x"  # Actions menu (~/.config/HomeRun/actions/)
+open_in_terminal = "cmd+t"        # Open the focused directory in the terminal
+settings         = "cmd+,"        # Open this config file in a text editor
