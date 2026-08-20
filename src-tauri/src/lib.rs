@@ -142,6 +142,17 @@ pub fn run() {
 
             // Use "Template" naming convention so macOS auto-inverts the icon for dark/light mode
             // (TemplateサフィックスによりmacOSがダーク/ライトモードで自動的に色を反転する)
+            // A menu-bar app has no About window and no Dock icon, so the tray menu is where
+            // users look for the version. A disabled item shows it without an extra click
+            // (Aboutウィンドウを持たないメニューバーアプリでは、トレイメニューがバージョンの
+            //  確認場所になる。無効項目として置き、余計なクリックを挟まず読めるようにする)
+            let version_item = MenuItem::with_id(
+                app,
+                "version",
+                format!("HomeRun {}", app.package_info().version),
+                false,
+                None::<&str>,
+            )?;
             let settings_item =
                 MenuItem::with_id(app, "settings", "Settings…", true, None::<&str>)?;
             let guide_item =
@@ -156,9 +167,12 @@ pub fn run() {
             )?;
             let quit_item = MenuItem::with_id(app, "quit", "Quit HomeRun", true, None::<&str>)?;
             let separator = PredefinedMenuItem::separator(app)?;
+            let version_separator = PredefinedMenuItem::separator(app)?;
             let menu = Menu::with_items(
                 app,
                 &[
+                    &version_item,
+                    &version_separator,
                     &settings_item,
                     &guide_item,
                     &license_item,

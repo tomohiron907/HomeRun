@@ -1,4 +1,5 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { getVersion } from "@tauri-apps/api/app";
 import type { OnboardingKeys } from "../hooks/useOnboarding";
 
 // Config strings use the same lowercase "cmd+shift+f" grammar that matchesKeybinding parses,
@@ -86,6 +87,15 @@ type Props = {
 
 export function OnboardingGuide({ keys, isOpen, onClose }: Props) {
   const buttonRef = useRef<HTMLButtonElement>(null);
+  // This panel is the in-window "what is this app" surface, so it carries the version
+  // for users who never open the menu bar icon
+  // (ウィンドウ内でアプリの説明にあたる画面のため、メニューバーを開かない人向けに
+  //  バージョンもここに出す)
+  const [version, setVersion] = useState<string | null>(null);
+
+  useEffect(() => {
+    void getVersion().then(setVersion).catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -190,6 +200,7 @@ export function OnboardingGuide({ keys, isOpen, onClose }: Props) {
 
         <div className="px-5 py-3 border-t border-zinc-700 flex items-center justify-between gap-4">
           <p className="text-[11px] text-zinc-500">
+            {version && <span className="text-zinc-400">HomeRun {version} · </span>}
             Every key can be remapped in Settings. Reopen this guide anytime from the menu bar icon.
           </p>
           <button

@@ -860,6 +860,7 @@ function App() {
 
       <UpdatePrompt
         state={updater.state}
+        currentVersion={updater.currentVersion}
         isBusy={updater.isBusy}
         onInstall={updater.install}
         onDismiss={updater.dismiss}

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
+import { getVersion } from "@tauri-apps/api/app";
 import { check, type Update } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
 
@@ -18,6 +19,11 @@ let didStartupCheck = false;
 
 export function useUpdater() {
   const [state, setState] = useState<UpdaterState>({ kind: "idle" });
+  // Read from the bundle rather than a build-time constant so the number can never
+  // disagree with the binary the updater is actually comparing against
+  // (ビルド時定数ではなくバンドルから読むことで、アップデータが比較している実体と
+  //  表示するバージョンがずれないようにする)
+  const [currentVersion, setCurrentVersion] = useState<string | null>(null);
   // downloadAndInstall must be called on the very object check() returned, so it is
   // held outside state where a re-render can't drop it
   // (downloadAndInstallはcheck()が返したオブジェクト自身に対して呼ぶ必要があるため
@@ -43,6 +49,10 @@ export function useUpdater() {
       // (自動チェックの失敗は通知しない。オフラインだと毎回起動時にエラーが出てしまう)
       if (manual) setState({ kind: "error", message: String(e) });
     }
+  }, []);
+
+  useEffect(() => {
+    void getVersion().then(setCurrentVersion).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -100,6 +110,7 @@ export function useUpdater() {
 
   return {
     state,
+    currentVersion,
     install,
     dismiss,
     isBusy,

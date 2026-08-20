@@ -2,12 +2,19 @@ import type { UpdaterState } from "../hooks/useUpdater";
 
 type Props = {
   state: UpdaterState;
+  currentVersion: string | null;
   isBusy: boolean;
   onInstall: () => void;
   onDismiss: () => void;
 };
 
-export default function UpdatePrompt({ state, isBusy, onInstall, onDismiss }: Props) {
+export default function UpdatePrompt({
+  state,
+  currentVersion,
+  isBusy,
+  onInstall,
+  onDismiss,
+}: Props) {
   if (state.kind === "idle") return null;
 
   const title =
@@ -20,7 +27,9 @@ export default function UpdatePrompt({ state, isBusy, onInstall, onDismiss }: Pr
           : state.kind === "installing"
             ? "Installing update…"
             : state.kind === "upToDate"
-              ? "HomeRun is up to date"
+              ? currentVersion
+                ? `HomeRun ${currentVersion} is up to date`
+                : "HomeRun is up to date"
               : "Update failed";
 
   return (
@@ -83,6 +92,13 @@ export default function UpdatePrompt({ state, isBusy, onInstall, onDismiss }: Pr
 
           {state.kind === "error" && (
             <p className="text-xs text-red-400 leading-relaxed break-words">{state.message}</p>
+          )}
+
+          {/* "Check for Updates…" is the other moment a user wants the version they are
+              on, so a manual check states it even when the answer is an error
+              (手動チェックはバージョンを知りたい場面でもあるため、失敗時にも現行版を示す) */}
+          {state.kind === "error" && currentVersion && (
+            <p className="mt-2 text-xs text-zinc-500">You're running HomeRun {currentVersion}.</p>
           )}
 
           <div className="mt-4 flex gap-2">
