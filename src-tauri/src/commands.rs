@@ -39,6 +39,35 @@ pub struct OperationKeybindingsDto {
     pub settings: String,
 }
 
+// Both get_operation_keybindings and the guide need the same conversion, so it lives
+// here instead of being spelled out at each call site
+// (キーバインド操作とガイドの両方で同じ変換が要るため一箇所にまとめる)
+impl From<crate::config::OperationKeybindings> for OperationKeybindingsDto {
+    fn from(kb: crate::config::OperationKeybindings) -> Self {
+        Self {
+            delete: kb.delete,
+            copy: kb.copy,
+            cut: kb.cut,
+            paste: kb.paste,
+            quick_look: kb.quick_look,
+            rename: kb.rename,
+            favorites: kb.favorites,
+            context_menu: kb.context_menu,
+            new_folder: kb.new_folder,
+            new_file: kb.new_file,
+            history: kb.history,
+            copy_path: kb.copy_path,
+            grid_mode_toggle: kb.grid_mode_toggle,
+            fuzzy_finder: kb.fuzzy_finder,
+            inline_search: kb.inline_search,
+            open_in_terminal: kb.open_in_terminal,
+            actions: kb.actions,
+            airdrop: kb.airdrop,
+            settings: kb.settings,
+        }
+    }
+}
+
 #[derive(Serialize)]
 pub struct ActionItem {
     pub id: String,
@@ -207,28 +236,7 @@ pub async fn get_file_thumbnail(path: String, size: f64) -> Result<String, Strin
 // (アプリ再起動なしで設定変更を反映するため毎回リロードする)
 #[tauri::command]
 pub fn get_operation_keybindings() -> OperationKeybindingsDto {
-    let kb = crate::config::load_or_init().operation_keybindings;
-    OperationKeybindingsDto {
-        delete: kb.delete,
-        copy: kb.copy,
-        cut: kb.cut,
-        paste: kb.paste,
-        quick_look: kb.quick_look,
-        rename: kb.rename,
-        favorites: kb.favorites,
-        context_menu: kb.context_menu,
-        new_folder: kb.new_folder,
-        new_file: kb.new_file,
-        history: kb.history,
-        copy_path: kb.copy_path,
-        grid_mode_toggle: kb.grid_mode_toggle,
-        fuzzy_finder: kb.fuzzy_finder,
-        inline_search: kb.inline_search,
-        open_in_terminal: kb.open_in_terminal,
-        actions: kb.actions,
-        airdrop: kb.airdrop,
-        settings: kb.settings,
-    }
+    crate::config::load_or_init().operation_keybindings.into()
 }
 
 /// List all .sh scripts in ~/.config/HomeRun/actions/, sorted by name.
@@ -1306,4 +1314,51 @@ pub async fn open_settings() -> Result<(), String> {
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+// ── Onboarding ────────────────────────────────────────────────────────────────
+
+#[derive(Serialize)]
+pub struct OnboardingDto {
+    pub show: bool,
+    pub global_shortcut: String,
+    // The guide doubles as the keyboard reference, so it carries the whole binding set
+    // rather than a starter subset (ガイドはキーボードリファレンスも兼ねるため全キーを渡す)
+    pub keys: OperationKeybindingsDto,
+    pub jumps: HashMap<String, String>,
+}
+
+/// Marker file that records the first-run guide having been dismissed.
+/// Kept next to config.toml rather than in WebView localStorage because an app
+/// update can reset the WebView data store and resurrect the guide
+/// (アップデートでWebViewのデータが消えても再表示されないようconfig.tomlの隣にマーカーを置く)
+fn onboarding_marker_path() -> std::path::PathBuf {
+    crate::config::user_config_path().with_file_name(".onboarding-seen")
+}
+
+/// Report whether the first-run guide should be shown, together with the keys it
+/// needs to display. The shortcut strings come from the live config so the guide
+/// never teaches a binding the user has remapped
+/// (ユーザーが変更したキーバインドと食い違わないよう、表示するキーは設定から読む)
+#[tauri::command]
+pub fn get_onboarding() -> OnboardingDto {
+    let cfg = crate::config::load_or_init();
+    OnboardingDto {
+        show: !onboarding_marker_path().exists(),
+        global_shortcut: cfg.global_shortcut.toggle,
+        keys: cfg.operation_keybindings.into(),
+        jumps: cfg.jump_targets,
+    }
+}
+
+/// Persist the dismissal. Failures are swallowed by the caller: at worst the
+/// guide appears once more, which is far better than blocking startup
+/// (書き込み失敗時はもう一度表示されるだけで済むよう、呼び出し側でエラーを握り潰す)
+#[tauri::command]
+pub fn mark_onboarding_seen() -> Result<(), String> {
+    let path = onboarding_marker_path();
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    std::fs::write(&path, b"").map_err(|e| e.to_string())
 }

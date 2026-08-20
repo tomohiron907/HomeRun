@@ -131,15 +131,21 @@ pub fn run() {
                 });
             }
 
-            // Show immediately in dev builds so the app is usable without pressing the shortcut
-            // (開発ビルドではショートカットを押さずにすぐ使えるようウィンドウを即表示する)
-            #[cfg(debug_assertions)]
+            // The app has no Dock icon and the window starts hidden, so without this a launch
+            // looks like nothing happened and the user cannot tell whether it is running.
+            // Focus is taken explicitly so the blur handler above does not hide it right back
+            // (Dockアイコンがなく初期状態が非表示のため、起動時に一度出さないと起動したことが分からない。
+            //  上のフォーカス喪失ハンドラに即座に消されないよう明示的にフォーカスを取る)
+            window.center()?;
             window.show()?;
+            window.set_focus()?;
 
             // Use "Template" naming convention so macOS auto-inverts the icon for dark/light mode
             // (TemplateサフィックスによりmacOSがダーク/ライトモードで自動的に色を反転する)
             let settings_item =
                 MenuItem::with_id(app, "settings", "Settings…", true, None::<&str>)?;
+            let guide_item =
+                MenuItem::with_id(app, "guide", "Keyboard Guide…", true, None::<&str>)?;
             let license_item = MenuItem::with_id(app, "license", "License…", true, None::<&str>)?;
             let update_item = MenuItem::with_id(
                 app,
@@ -154,6 +160,7 @@ pub fn run() {
                 app,
                 &[
                     &settings_item,
+                    &guide_item,
                     &license_item,
                     &update_item,
                     &separator,
@@ -191,6 +198,16 @@ pub fn run() {
                                 eprintln!("[HomeRun] failed to open settings: {e}");
                             }
                         });
+                    } else if event.id == "guide" {
+                        // Same reason as "license" below: the guide is drawn inside the window,
+                        // which is hidden on blur in release builds
+                        // (下のlicenseと同理由。ガイドはウィンドウ内に描画されるため先に表示する)
+                        if let Some(win) = app.get_webview_window("main") {
+                            win.center().ok();
+                            win.show().ok();
+                            win.set_focus().ok();
+                            win.emit("show-onboarding", ()).ok();
+                        }
                     } else if event.id == "license" {
                         // The window is hidden on blur in release builds, so it has to be
                         // brought back before the panel can be seen
@@ -253,6 +270,8 @@ pub fn run() {
             commands::list_actions,
             commands::run_action,
             commands::set_watch_dir,
+            commands::get_onboarding,
+            commands::mark_onboarding_seen,
             license::license_status,
             license::activate_license,
             license::revalidate_license,

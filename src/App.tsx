@@ -17,6 +17,7 @@ import OpenWithMenu from "./components/OpenWithMenu";
 import ActionsMenu from "./components/ActionsMenu";
 import LicenseGate from "./components/LicenseGate";
 import UpdatePrompt from "./components/UpdatePrompt";
+import OnboardingGuide from "./components/OnboardingGuide";
 import type { FlyingItemData } from "./components/FlyingClone";
 import { useFileState } from "./hooks/useFileState";
 import { useKeybindings } from "./hooks/useKeybindings";
@@ -32,6 +33,7 @@ import type { HistoryEntry } from "./hooks/useHistoryPopup";
 import { useContextMenu } from "./hooks/useContextMenu";
 import { useLicense } from "./hooks/useLicense";
 import { useUpdater } from "./hooks/useUpdater";
+import { useOnboarding } from "./hooks/useOnboarding";
 
 interface OperationKeybindings {
   delete: string;
@@ -82,6 +84,7 @@ function App() {
   const contextMenu = useContextMenu();
   const license = useLicense();
   const updater = useUpdater();
+  const onboarding = useOnboarding();
 
   const [isPreviewMode, setIsPreviewMode] = useState(false);
   const [isGridMode, setIsGridMode] = useState(false);
@@ -537,7 +540,7 @@ function App() {
     skipPaths: cutPaths,
     onOpenFuzzyFinder: fuzzyFinder.open,
     isFuzzyFinderOpen: fuzzyFinder.isOpen,
-    isBlockingModalOpen: license.isModalOpen || updater.isModalOpen,
+    isBlockingModalOpen: license.isModalOpen || updater.isModalOpen || onboarding.isOpen,
     onOpenInlineSearch: inlineSearch.open,
     isInlineSearchOpen: inlineSearch.isOpen,
     isInlineSearchConfirmed: inlineSearch.isConfirmed,
@@ -861,6 +864,16 @@ function App() {
         onInstall={updater.install}
         onDismiss={updater.dismiss}
       />
+
+      {/* The license gate blocks the whole app, so the guide must not stack on top of it
+          (ライセンスゲートはアプリ全体をブロックするため、その上にガイドを重ねない) */}
+      {!license.isModalOpen && (
+        <OnboardingGuide
+          keys={onboarding.keys}
+          isOpen={onboarding.isOpen}
+          onClose={onboarding.close}
+        />
+      )}
     </div>
   );
 }
