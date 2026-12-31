@@ -49,7 +49,7 @@ The app is written to `src-tauri/target/release/bundle/macos/HomeRun.app`. A loc
 | `cmd+space` | Show or hide HomeRun |
 | `h` / `l` | Parent folder / enter folder or open file |
 | `j` / `k` | Move down / up |
-| `v` | Select or unselect the item, to drag several together (or `cmd`+click) |
+| `v` | Select or unselect the item, to drag, copy, cut or delete several at once (or `cmd`+click) |
 | `shift+j` / `shift+k` | Extend the selection (or `shift`+click) |
 | `enter` | Open in the default app |
 | `g` then a key | Jump to a directory from `[jumps]` |

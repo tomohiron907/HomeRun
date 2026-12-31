@@ -7,15 +7,16 @@ type ProgressEntry = { done: number; total: number };
 type ConflictMode = "overwrite" | "number" | "cancel";
 
 export type StagingAction =
-  | { type: "copy"; path: string }
-  | { type: "cut"; path: string }
+  | { type: "copy"; paths: string[] }
+  | { type: "cut"; paths: string[] }
   | { type: "paste" };
 
 export function useFileOperations() {
   // Staging area accumulating entries yanked (copy) or cut, cleared after paste or Escape
   const [clipboard, setClipboard] = useState<StagingEntry[]>([]);
-  // Entry awaiting user confirmation before being sent to the trash
-  const [pendingDelete, setPendingDelete] = useState<FileEntry | null>(null);
+  // Entries awaiting user confirmation before being sent to the trash
+  const [pendingDelete, setPendingDelete] = useState<FileEntry[] | null>(null);
+  const isDeletingRef = useRef(false);
   // Most recent staging action — drives entry-level animations in ColumnView & StagingArea
   // (直近のステージング操作を保持し、ColumnViewやStagingAreaのアニメーションを駆動する)
   const [lastAction, setLastAction] = useState<StagingAction | null>(null);
@@ -41,22 +42,15 @@ export function useFileOperations() {
     return () => unlisten?.();
   }, []);
 
-  // Add an entry to staging as a copy; ignore duplicate paths
-  const copySelected = (entry: FileEntry) => {
+  const stage = (targets: FileEntry[], operation: StagingEntry["operation"]) => {
     setClipboard((prev) => {
-      if (prev.some((e) => e.entry.path === entry.path)) return prev; // deduplicate
-      return [...prev, { entry, operation: "copy" }];
+      const staged = new Set(prev.map((e) => e.entry.path));
+      return [
+        ...prev,
+        ...targets.filter((t) => !staged.has(t.path)).map((entry) => ({ entry, operation })),
+      ];
     });
-    setLastAction({ type: "copy", path: entry.path });
-  };
-
-  // Add an entry to staging as a cut; ignore duplicate paths
-  const cutSelected = (entry: FileEntry) => {
-    setClipboard((prev) => {
-      if (prev.some((e) => e.entry.path === entry.path)) return prev; // deduplicate
-      return [...prev, { entry, operation: "cut" }];
-    });
-    setLastAction({ type: "cut", path: entry.path });
+    setLastAction({ type: operation, paths: targets.map((t) => t.path) });
   };
 
   const clearClipboard = () => setClipboard([]);
@@ -74,8 +68,8 @@ export function useFileOperations() {
   };
 
   // Show the confirm dialog by setting pendingDelete — actual trash move happens in executeDelete
-  const confirmDelete = (entry: FileEntry) => {
-    setPendingDelete(entry);
+  const confirmDelete = (targets: FileEntry[]) => {
+    setPendingDelete(targets);
   };
 
   const cancelDelete = () => {
@@ -83,15 +77,22 @@ export function useFileOperations() {
   };
 
   const executeDelete = async (
-    path: string,
-    onSuccess: () => void
+    paths: string[],
+    onDone: (error?: string) => void
   ): Promise<void> => {
+    // The dialog stays up while Finder works, and a second Enter must not send the request again
+    // (Finderの処理中もダイアログは残るため、Enterの連打で二重に実行されるのを防ぐ)
+    if (isDeletingRef.current) return;
+    isDeletingRef.current = true;
     try {
-      await invoke("move_to_trash", { path });
-      setPendingDelete(null);
-      onSuccess();
+      await invoke("move_to_trash", { paths });
+      onDone();
     } catch (err) {
       console.error("Failed to move to trash:", err);
+      onDone(String(err));
+    } finally {
+      isDeletingRef.current = false;
+      setPendingDelete(null);
     }
   };
 
@@ -149,8 +150,7 @@ export function useFileOperations() {
     lastAction,
     pasteProgress,
     conflictNames,
-    copySelected,
-    cutSelected,
+    stage,
     clearClipboard,
     removeFromClipboard,
     clearLastAction,

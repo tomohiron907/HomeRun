@@ -23,6 +23,7 @@ interface Props {
   markedPaths?: ReadonlySet<string>;  // Entries picked together with Cmd/Shift, besides the cursor
   onToggleMark?: (index: number) => void;
   onExtendMarks?: (index: number) => void;
+  onMoveCursor?: (index: number) => void;  // Moves the cursor without dropping the marks
   isLoading: boolean;
   flexClass?: string;  // Overrides the flex sizing of the root div; defaults to "flex-1"
   isActive?: boolean;  // When false, highlights use zinc instead of blue to show the column is not focused
@@ -57,6 +58,7 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
   markedPaths,
   onToggleMark,
   onExtendMarks,
+  onMoveCursor,
   isLoading,
   flexClass,
   isActive,
@@ -90,7 +92,7 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
 
   // Track which entry paths are currently animating and their animation type
   // (アニメーション中のエントリパスとタイプを追跡し、CSSクラスを切り替える)
-  const [animatingPath, setAnimatingPath] = useState<string | null>(null);
+  const [animatingPaths, setAnimatingPaths] = useState<ReadonlySet<string>>(new Set());
   const [animationType, setAnimationType] = useState<"copy" | "cut" | null>(null);
   // Paths whose cut animation has finished and should now be collapsed
   // (カットアニメーション完了後に折りたたむパスの集合)
@@ -117,7 +119,7 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
   // (copy/cut時にlastActionの変化を検知してアニメーションを開始する)
   useEffect(() => {
     if (!lastAction || (lastAction.type !== "copy" && lastAction.type !== "cut")) {
-      setAnimatingPath(null);
+      setAnimatingPaths(new Set());
       setAnimationType(null);
       return;
     }
@@ -125,20 +127,20 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
     // (アクティブカラムのエントリのみアニメーションする)
     if (isActive === false) return;
 
-    const targetPath = lastAction.path;
-    const found = entries.some((e) => e.path === targetPath);
-    if (!found) return;
+    const actedOn = new Set(lastAction.paths);
+    const targets = entries.filter((e) => actedOn.has(e.path)).map((e) => e.path);
+    if (targets.length === 0) return;
 
-    setAnimatingPath(targetPath);
+    setAnimatingPaths(new Set(targets));
     setAnimationType(lastAction.type);
 
     const timer = setTimeout(() => {
-      setAnimatingPath(null);
+      setAnimatingPaths(new Set());
       setAnimationType(null);
       // Collapse the row after the cut animation finishes so it visually disappears
       // (カットアニメーション後に行を折りたたんで視覚的に消す)
       if (lastAction.type === "cut") {
-        setCollapsedPaths((prev) => new Set(prev).add(targetPath));
+        setCollapsedPaths((prev) => new Set([...prev, ...targets]));
       }
       onAnimationDone?.();
     }, 400);
@@ -264,7 +266,7 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
         // Determine animation class based on the current staging action
         // (ステージング操作に応じたアニメーションクラスを決定する)
         let animClass = "";
-        if (animatingPath === entry.path) {
+        if (animatingPaths.has(entry.path)) {
           if (animationType === "copy") animClass = "animate-copy-flash";
           else if (animationType === "cut") animClass = "animate-cut-slide";
         }
@@ -305,7 +307,10 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
                 e.preventDefault();
                 // Select the right-clicked item so context actions target the correct entry
                 // (右クリックしたアイテムを選択状態にしてコンテキスト操作が正しいエントリを対象にする)
-                onSelect(origIdx);
+                // Finder keeps the selection when one of its items is right-clicked, so the menu can act on
+                // all of them (Finderと同じく、選択中の項目の右クリックでは選択を保ち、全部を操作できるようにする)
+                if (isMarked) onMoveCursor?.(origIdx);
+                else onSelect(origIdx);
                 onItemContextMenu?.(entry, e.clientX, e.clientY);
               }}
             >

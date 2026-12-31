@@ -60,6 +60,15 @@ interface OperationKeybindings {
   settings: string;
 }
 
+// The entry to put the cursor on once some have left the list: the one that moves up into the
+// gap, or the one above when nothing follows. Returns the cursor itself if it stays.
+// (一覧から項目が消えた後のカーソル位置。詰めて上がってくる項目、なければ直前の項目)
+function nearestVisibleIndex(entries: { path: string }[], from: number, gone: ReadonlySet<string>): number {
+  for (let i = from; i < entries.length; i++) if (!gone.has(entries[i].path)) return i;
+  for (let i = from - 1; i >= 0; i--) if (!gone.has(entries[i].path)) return i;
+  return -1;
+}
+
 function App() {
   const columnViewRef = useRef<HTMLDivElement>(null);
   // Remember whether the user entered preview mode from grid mode so we can restore it on exit
@@ -237,8 +246,7 @@ function App() {
     lastAction,
     pasteProgress,
     conflictNames,
-    copySelected,
-    cutSelected,
+    stage,
     clearClipboard,
     removeFromClipboard,
     clearLastAction,
@@ -390,10 +398,6 @@ function App() {
     setActionsMenu({ isOpen: false, position: null, targetPath: null });
   }, []);
 
-  // Reload directory listing without changing path — used after delete/paste
-  // (パスを変えずにディレクトリ一覧を再取得する — 削除・貼り付け後に使う)
-  const reload = () => navigate(currentPath);
-
   const loadJumpTargets = () => {
     invoke<Record<string, string>>("get_jump_targets")
       .then(setJumpTargets)
@@ -449,31 +453,52 @@ function App() {
     selectableOrder
   );
 
+  // What copy, cut and delete apply to: everything marked, or else the cursor's entry
+  // (コピー・カット・削除の対象。選択があればその全部、なければカーソル位置の1件)
+  const actionTargets = useMemo(
+    () => entries.filter((e, i) => (markedPaths.size > 0 ? markedPaths.has(e.path) : i === selectedIndex)),
+    [entries, markedPaths, selectedIndex]
+  );
+
   // Named callbacks shared by keybindings and the context menu so the logic lives in one place
   // (キーバインドとコンテキストメニューの両方から呼ばれるため名前付きコールバックに抽出する)
-  const handleCopySelected = useCallback(() => {
-    const entry = entries[selectedIndex];
-    if (!entry) return;
-    // Skip flying clone if entry is already in clipboard (deduplicate)
-    // (重複エントリにはフライングクローンを生成しない)
-    if (clipboard.some((e) => e.entry.path === entry.path)) return;
+  const stageTargets = useCallback((operation: "copy" | "cut") => {
+    // Skip entries already staged so they don't fly over a second time
+    // (一時置き場にある項目にはフライングクローンを生成しない)
+    const staged = new Set(clipboard.map((s) => s.entry.path));
+    const targets = actionTargets.filter((e) => !staged.has(e.path));
+    if (targets.length === 0) return;
 
-    // Record as destination only when a new copy action actually starts
-    // (実際にコピー操作が行われたディレクトリを目的地として履歴に記録する)
+    // Record as destination only when something is actually staged
+    // (実際にコピー・カットが行われたディレクトリを目的地として履歴に記録する)
     historyPopup.push(currentPath);
-    // Virtualized lists mount only the visible rows, so the row must be found by its entry
-    // index attribute instead of by child position
-    // (仮想スクロールでは可視行しかDOMに無いため、子要素の位置ではなく属性で行を引く)
-    const rowEl = columnViewRef.current?.querySelector<HTMLElement>(
-      `[data-entry-index="${selectedIndex}"]`
-    ) ?? undefined;
-    const rowRect = rowEl?.getBoundingClientRect();
-    copySelected(entry);
-    if (rowRect) {
-      const target = getStagingTarget();
-      addFlyingItem(entry, rowRect, target.x, target.y);
+    const flyTo = getStagingTarget();
+    for (const entry of targets) {
+      // Virtualized lists mount only the visible rows, so off-screen entries have no row to fly from
+      // (仮想スクロールでは可視行しかDOMに無いため、画面外の項目はアニメーションしない)
+      const rowEl = columnViewRef.current?.querySelector<HTMLElement>(
+        `[data-entry-index="${entries.indexOf(entry)}"]`
+      );
+      if (rowEl) addFlyingItem(entry, rowEl.getBoundingClientRect(), flyTo.x, flyTo.y);
     }
-  }, [entries, selectedIndex, clipboard, currentPath, copySelected, historyPopup.push]);
+    stage(targets, operation);
+    // Staged files are shown in the staging area; starting clean lets the next pick add to it
+    // (一時置き場に表示されるので選択は解除し、続けて別のファイルを選んで足せるようにする)
+    clearMarks();
+
+    if (operation === "copy") return;
+    // After the cut animation collapses the rows, move cursor to the next visible entry
+    // (カットアニメーションで行が折りたたまれた後、次の表示エントリにカーソルを移動する)
+    setTimeout(() => {
+      const hidden = new Set([...cutPaths, ...targets.map((e) => e.path)]);
+      const next = nearestVisibleIndex(entries, selectedIndex, hidden);
+      if (next !== -1) setSelectedIndex(next);
+    }, 420);
+  }, [entries, selectedIndex, actionTargets, clipboard, cutPaths, currentPath, stage, clearMarks, historyPopup.push]);
+
+  const requestDelete = () => {
+    if (actionTargets.length > 0) confirmDelete(actionTargets);
+  };
 
   const handlePasteToDir = useCallback(() => {
     if (clipboard.length === 0) return;
@@ -536,52 +561,9 @@ function App() {
     jumpTargets,
     jumpToDirectory: navigate,
     operationBindings,
-    copySelected: handleCopySelected,
-    cutSelected: () => {
-      const entry = entries[selectedIndex];
-      if (!entry) return;
-      if (clipboard.some((e) => e.entry.path === entry.path)) return;
-
-      // Record as destination only when a new cut action actually starts
-      // (実際にカット操作が行われたディレクトリを目的地として履歴に記録する)
-      historyPopup.push(currentPath);
-      // Virtualized lists mount only the visible rows, so the row must be found by its entry
-      // index attribute instead of by child position
-      // (仮想スクロールでは可視行しかDOMに無いため、子要素の位置ではなく属性で行を引く)
-      const rowEl = columnViewRef.current?.querySelector<HTMLElement>(
-        `[data-entry-index="${selectedIndex}"]`
-      ) ?? undefined;
-      const rowRect = rowEl?.getBoundingClientRect();
-      cutSelected(entry);
-      if (rowRect) {
-        const target = getStagingTarget();
-        addFlyingItem(entry, rowRect, target.x, target.y);
-      }
-
-      // After the cut animation collapses the row, move cursor to the next visible entry
-      // (カットアニメーションで行が折りたたまれた後、次の表示エントリにカーソルを移動する)
-      setTimeout(() => {
-        const allCutPaths = new Set([
-          ...clipboard.filter((s) => s.operation === "cut").map((s) => s.entry.path),
-          entry.path,
-        ]);
-        // Try below first, then above
-        let next = -1;
-        for (let i = selectedIndex + 1; i < entries.length; i++) {
-          if (!allCutPaths.has(entries[i].path)) { next = i; break; }
-        }
-        if (next === -1) {
-          for (let i = selectedIndex - 1; i >= 0; i--) {
-            if (!allCutPaths.has(entries[i].path)) { next = i; break; }
-          }
-        }
-        if (next !== -1) setSelectedIndex(next);
-      }, 420);
-    },
-    deleteSelected: () => {
-      const entry = entries[selectedIndex];
-      if (entry) confirmDelete(entry);
-    },
+    copySelected: () => stageTargets("copy"),
+    cutSelected: () => stageTargets("cut"),
+    deleteSelected: requestDelete,
     pasteToDir: handlePasteToDir,
     clipboardCount: clipboard.length,
     clearClipboard,
@@ -696,6 +678,7 @@ function App() {
             markedPaths={markedPaths}
             onToggleMark={toggleAt}
             onExtendMarks={extendTo}
+            onMoveCursor={moveCursor}
             onNavigate={(entry) => {
               if (entry.is_dir) navigate(entry.path);
               else openSelected(entry.path);
@@ -733,6 +716,7 @@ function App() {
               markedPaths={markedPaths}
               onToggleMark={toggleAt}
               onExtendMarks={extendTo}
+              onMoveCursor={moveCursor}
               onNavigate={(entry) => {
                 if (entry.is_dir) navigate(entry.path);
                 else openSelected(entry.path);
@@ -779,16 +763,18 @@ function App() {
       )}
       {pendingDelete && (
         <ConfirmDialog
-          entry={pendingDelete}
+          entries={pendingDelete}
           onConfirm={() => {
             // Record as destination when the user confirms deletion here
             // (削除を確定したディレクトリを目的地として履歴に記録する)
             historyPopup.push(currentPath);
-            executeDelete(pendingDelete.path, () => {
-              reload();
-              // Clamp index so the cursor doesn't go out of bounds after deletion
-              // (削除後にインデックスが範囲外にならないようクランプする)
-              setSelectedIndex(Math.max(0, selectedIndex - 1));
+            const removed = new Set(pendingDelete.map((e) => e.path));
+            const next = entries[nearestVisibleIndex(entries, selectedIndex, new Set([...cutPaths, ...removed]))];
+            executeDelete([...removed], (error) => {
+              if (error) showToast(error, "error");
+              // Reload after a failure too, since part of the items may already be gone
+              // (途中まで削除されている可能性があるため、失敗時も一覧を取り直す)
+              navigate(currentPath, next?.name);
             });
           }}
           onCancel={cancelDelete}
@@ -887,18 +873,15 @@ function App() {
           if (entry) setPendingRename(entry);
           contextMenu.close();
         }}
-        onCopy={() => { handleCopySelected(); contextMenu.close(); }}
+        onCopy={() => { stageTargets("copy"); contextMenu.close(); }}
         onCopyPath={() => { handleCopyPath(); contextMenu.close(); }}
         onOpenInTerminal={() => { handleOpenInTerminal(); contextMenu.close(); }}
         onAirDrop={() => { handleAirDrop(); contextMenu.close(); }}
         onPaste={() => { handlePasteToDir(); contextMenu.close(); }}
         onNewFolder={() => { setPendingNew("folder"); contextMenu.close(); }}
         onNewFile={() => { setPendingNew("file"); contextMenu.close(); }}
-        onTrash={() => {
-          const entry = entries[selectedIndex];
-          if (entry) confirmDelete(entry);
-          contextMenu.close();
-        }}
+        onTrash={() => { requestDelete(); contextMenu.close(); }}
+        targetCount={actionTargets.length}
       />
       <OpenWithMenu
         isOpen={openWithMenu.isOpen}

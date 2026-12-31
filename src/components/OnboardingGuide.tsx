@@ -177,7 +177,7 @@ export function OnboardingGuide({ keys, isOpen, onClose }: Props) {
               <Row keys={["⇧H", "⇧L"]} label="Parent folder / enter folder" />
             </Section>
 
-            <Section title="Select several to drag">
+            <Section title="Select several items">
               <Row keys={[formatBinding(ops.toggle_select)]} label="Select or unselect this item" />
               <Row keys={["⇧J", "⇧K"]} label="Extend the selection" />
             </Section>

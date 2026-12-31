@@ -42,6 +42,7 @@ interface ContextMenuProps {
   onNewFolder: () => void;
   onNewFile: () => void;
   onTrash: () => void;
+  targetCount: number; // Items that Copy and Move to Trash apply to (CopyとMove to Trashの対象件数)
 }
 
 // Convert a config binding string to a Mac-style symbol hint shown in the menu.
@@ -112,6 +113,7 @@ export default function ContextMenu({
   onNewFolder,
   onNewFile,
   onTrash,
+  targetCount,
 }: ContextMenuProps) {
   const cardRef = useRef<HTMLDivElement>(null);
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -147,7 +149,7 @@ export default function ContextMenu({
         ]
       : []),
     { label: "Rename", hint: formatBinding(operationBindings.rename), action: onRename },
-    { label: "Copy", hint: formatBinding(operationBindings.copy), action: onCopy },
+    { label: targetCount > 1 ? `Copy ${targetCount} Items` : "Copy", hint: formatBinding(operationBindings.copy), action: onCopy },
     { label: "Copy Path", hint: formatBinding(operationBindings.copy_path), action: onCopyPath },
     { label: "Open in Terminal", hint: formatBinding(operationBindings.open_in_terminal), action: onOpenInTerminal },
     { label: "Share via AirDrop", hint: formatBinding(operationBindings.airdrop), action: onAirDrop },
@@ -155,7 +157,7 @@ export default function ContextMenu({
     { label: "New Folder", hint: formatBinding(operationBindings.new_folder), action: onNewFolder },
     { label: "New File", hint: formatBinding(operationBindings.new_file), action: onNewFile },
     // Move to Trash is styled separately (red) via the danger flag
-    { label: "Move to Trash", hint: formatBinding(operationBindings.delete), action: onTrash, danger: true },
+    { label: targetCount > 1 ? `Move ${targetCount} Items to Trash` : "Move to Trash", hint: formatBinding(operationBindings.delete), action: onTrash, danger: true },
   ];
 
   // Separator appears between the last non-destructive item and Move to Trash

@@ -31,6 +31,7 @@ interface Props {
   markedPaths?: ReadonlySet<string>;  // Entries picked together with Cmd/Shift, besides the cursor
   onToggleMark?: (index: number) => void;
   onExtendMarks?: (index: number) => void;
+  onMoveCursor?: (index: number) => void;  // Moves the cursor without dropping the marks
   isLoading: boolean;
   flexClass?: string;
   icons?: Map<string, string>;
@@ -59,6 +60,7 @@ const GridView = forwardRef<HTMLDivElement, Props>(function GridView({
   markedPaths,
   onToggleMark,
   onExtendMarks,
+  onMoveCursor,
   isLoading,
   flexClass,
   icons,
@@ -79,7 +81,7 @@ const GridView = forwardRef<HTMLDivElement, Props>(function GridView({
   const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
 
-  const [animatingPath, setAnimatingPath] = useState<string | null>(null);
+  const [animatingPaths, setAnimatingPaths] = useState<ReadonlySet<string>>(new Set());
   const [animationType, setAnimationType] = useState<"copy" | "cut" | null>(null);
   const [collapsedPaths, setCollapsedPaths] = useState<Set<string>>(new Set());
 
@@ -101,22 +103,22 @@ const GridView = forwardRef<HTMLDivElement, Props>(function GridView({
 
   useEffect(() => {
     if (!lastAction || (lastAction.type !== "copy" && lastAction.type !== "cut")) {
-      setAnimatingPath(null);
+      setAnimatingPaths(new Set());
       setAnimationType(null);
       return;
     }
-    const targetPath = lastAction.path;
-    const found = entries.some((e) => e.path === targetPath);
-    if (!found) return;
+    const actedOn = new Set(lastAction.paths);
+    const targets = entries.filter((e) => actedOn.has(e.path)).map((e) => e.path);
+    if (targets.length === 0) return;
 
-    setAnimatingPath(targetPath);
+    setAnimatingPaths(new Set(targets));
     setAnimationType(lastAction.type);
 
     const timer = setTimeout(() => {
-      setAnimatingPath(null);
+      setAnimatingPaths(new Set());
       setAnimationType(null);
       if (lastAction.type === "cut") {
-        setCollapsedPaths((prev) => new Set(prev).add(targetPath));
+        setCollapsedPaths((prev) => new Set([...prev, ...targets]));
       }
       onAnimationDone?.();
     }, 400);
@@ -337,7 +339,7 @@ const GridView = forwardRef<HTMLDivElement, Props>(function GridView({
         const isDimmed = matchingPaths != null && !matchingPaths.has(entry.path) && !isSelected;
 
         let animClass = "";
-        if (animatingPath === entry.path) {
+        if (animatingPaths.has(entry.path)) {
           if (animationType === "copy") animClass = "animate-copy-flash";
           else if (animationType === "cut") animClass = "animate-cut-slide";
         }
@@ -359,7 +361,10 @@ const GridView = forwardRef<HTMLDivElement, Props>(function GridView({
               onDoubleClick={(e) => { if (!entry.is_dir && !e.metaKey && !e.shiftKey) onNavigate(entry); }}
               onContextMenu={(e) => {
                 e.preventDefault();
-                onSelect(index);
+                // Finder keeps the selection when one of its items is right-clicked, so the menu can act on
+                // all of them (Finderと同じく、選択中の項目の右クリックでは選択を保ち、全部を操作できるようにする)
+                if (isMarked) onMoveCursor?.(index);
+                else onSelect(index);
                 onItemContextMenu?.(entry, e.clientX, e.clientY);
               }}
               className={`flex flex-col items-center gap-1 p-2 rounded-lg cursor-pointer
