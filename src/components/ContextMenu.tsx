@@ -22,8 +22,9 @@ interface ContextMenuProps {
   isActionsOpen: boolean;
   isSortOpen: boolean;
   isFolderColorOpen: boolean;
+  isJumpKeyOpen: boolean;
   // null when the selection is not a folder (フォルダ以外を選択中はnull)
-  folder: { isFavorite: boolean } | null;
+  folder: { isFavorite: boolean; jumpKeys: string[] } | null;
   operationBindings: OperationBindings;
   onOpen: () => void;
   onOpenWith: () => void;
@@ -31,6 +32,7 @@ interface ContextMenuProps {
   onSort?: () => void; // Omitted where sorting is unavailable (並べ替えできない場面では渡さない)
   onToggleFavorite: () => void;
   onFolderColor: () => void;
+  onJumpKey: () => void;
   onRename: () => void;
   onCopy: () => void;
   onCopyPath: () => void;
@@ -79,7 +81,7 @@ function formatBinding(binding: string): string {
 const CARD_W = 208; // w-52 = 13rem = 208px
 const HEADER_H = 44;
 const FOOTER_H = 33;
-const ITEM_H = 32; // text-sm line (20px) + py-1.5, so the longest menu fits the 600px window (最長でも600pxに収まる高さ); overestimating pushes a full menu off the top (大きすぎると項目が多いとき上端からはみ出す)
+const ITEM_H = 30; // text-sm line (20px) + py-[5px], so the longest menu fits the 600px window (最長でも600pxに収まる高さ); overestimating pushes a full menu off the top (大きすぎると項目が多いとき上端からはみ出す)
 const SEPARATOR_H = 17;
 
 export default function ContextMenu({
@@ -91,6 +93,7 @@ export default function ContextMenu({
   isActionsOpen,
   isSortOpen,
   isFolderColorOpen,
+  isJumpKeyOpen,
   folder,
   operationBindings,
   onOpen,
@@ -99,6 +102,7 @@ export default function ContextMenu({
   onSort,
   onToggleFavorite,
   onFolderColor,
+  onJumpKey,
   onRename,
   onCopy,
   onCopyPath,
@@ -134,6 +138,12 @@ export default function ContextMenu({
       ? [
           { label: "Folder Color", hint: "▶", action: onFolderColor, submenu: true },
           { label: folder.isFavorite ? "Remove from Favorites" : "Add to Favorites", hint: "", action: onToggleFavorite },
+          {
+            label: folder.jumpKeys.length > 0 ? "Jump Key" : "Set Jump Key",
+            hint: [...folder.jumpKeys.map((key) => `G ${key.toUpperCase()}`), "▶"].join("  "),
+            action: onJumpKey,
+            submenu: true,
+          },
         ]
       : []),
     { label: "Rename", hint: formatBinding(operationBindings.rename), action: onRename },
@@ -161,7 +171,7 @@ export default function ContextMenu({
       // their handlers fire after ours due to capture order,
       // so we must explicitly skip here to avoid double-processing
       // (サブメニューが開いている間はそちらのハンドラに委ねるため早期リターンする)
-      if (isOpenWithOpen || isActionsOpen || isSortOpen || isFolderColorOpen) return;
+      if (isOpenWithOpen || isActionsOpen || isSortOpen || isFolderColorOpen || isJumpKeyOpen) return;
 
       switch (e.key) {
         case "Escape":
@@ -212,7 +222,7 @@ export default function ContextMenu({
     return () => document.removeEventListener("keydown", handleKeyDown, { capture: true });
   // items array changes when hasPaste changes, so include hasPaste in deps
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, isOpenWithOpen, isActionsOpen, isSortOpen, isFolderColorOpen, folder, selectedIndex, onClose, hasPaste, onOpen, onOpenWith, onActions, onSort, onToggleFavorite, onFolderColor, onRename, onCopy, onCopyPath, onOpenInTerminal, onAirDrop, onPaste, onNewFolder, onNewFile, onTrash]);
+  }, [isOpen, isOpenWithOpen, isActionsOpen, isSortOpen, isFolderColorOpen, isJumpKeyOpen, folder, selectedIndex, onClose, hasPaste, onOpen, onOpenWith, onActions, onSort, onToggleFavorite, onFolderColor, onJumpKey, onRename, onCopy, onCopyPath, onOpenInTerminal, onAirDrop, onPaste, onNewFolder, onNewFile, onTrash]);
 
   if (!isOpen || !position) return null;
 
@@ -261,7 +271,7 @@ export default function ContextMenu({
                 <div className="mx-3 my-1 h-px bg-zinc-700" />
               )}
               <div
-                className={`flex items-center justify-between gap-3 px-4 py-1.5 cursor-pointer text-sm ${
+                className={`flex items-center justify-between gap-3 px-4 py-[5px] cursor-pointer text-sm ${
                   i === selectedIndex
                     ? "bg-blue-600/80 text-white"
                     : `${item.danger ? "text-red-400" : "text-zinc-300"} hover:bg-zinc-800/50`

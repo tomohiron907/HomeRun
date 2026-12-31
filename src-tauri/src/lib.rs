@@ -259,6 +259,7 @@ pub fn run() {
             commands::get_favorites,
             commands::set_favorite,
             commands::set_folder_color,
+            commands::set_jump_key,
             commands::eject_volume,
             commands::rename_file,
             commands::create_directory,

@@ -384,12 +384,12 @@ fn build_app_config(raw: RawAppConfig) -> AppConfig {
     let terminal = resolve_terminal_config(raw.terminal);
     let global_shortcut = resolve_global_shortcut_config(raw.global_shortcut);
 
-    // Expand `~` in jump target values so users can write "~/Documents" in the config
-    // (ジャンプ先パスで ~ 記法を使えるよう $HOME に展開する)
+    // Same form as listed paths, so the context menu can tell which folder has a key
+    // (コンテキストメニューで登録済みのフォルダを判定できるよう、一覧のパスと同じ形にする)
     let jump_targets = raw
         .jumps
         .into_iter()
-        .map(|(key, path)| (key, expand_tilde(path)))
+        .map(|(key, path)| (key, normalize_path(&path)))
         .collect();
 
     // Normalize ~ and strip trailing slashes in keys so "/foo/" and "/foo" resolve to the same entry
