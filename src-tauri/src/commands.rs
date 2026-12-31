@@ -78,12 +78,14 @@ pub struct ActionItem {
 #[tauri::command]
 pub async fn list_dir(
     path: String,
+    sort: Option<crate::config::SortOverride>,
     frecency: tauri::State<'_, std::sync::Mutex<crate::frecency::FrecencyStore>>,
 ) -> Result<Vec<FileEntry>, String> {
     // Reload config on every call so edits to config.toml take effect immediately
     // without restarting the app (アプリ再起動なしで設定変更を即反映するため毎回リロードする)
     let config = crate::config::load_or_init();
-    let sort = config.sort_config_for(&path);
+    let configured = config.sort_config_for(&path);
+    let sort = sort.map_or(configured, |s| configured.with_override(s));
     let favorites: std::collections::HashSet<String> =
         config.favorites.directories.into_iter().collect();
     let folder_colors = config.folder_colors.clone();

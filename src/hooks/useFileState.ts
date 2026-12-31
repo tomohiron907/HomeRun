@@ -1,12 +1,18 @@
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import type { FileEntry } from "../types";
+import type { FileEntry, SortOverride } from "../types";
 
 // Fire-and-forget helper so callers don't need to handle the Promise
 // (呼び出し元でPromise処理が不要なようfireAndForgetラッパーとして定義する)
 function recordAccess(path: string): void {
   invoke("record_access", { path }).catch(console.error);
+}
+
+// "~/" in config expands with a trailing slash while paths built by goUp have none, so both
+// must map to the same directory (設定の"~/"由来のパスは末尾スラッシュ付きになるため正規化する)
+function sortKey(path: string): string {
+  return path.replace(/\/+$/, "") || "/";
 }
 
 export function useFileState() {
@@ -17,10 +23,21 @@ export function useFileState() {
   const [parentEntries, setParentEntries] = useState<FileEntry[]>([]);
   const [parentSelectedIndex, setParentSelectedIndex] = useState(0);
 
+  // Kept in memory only: the config file stays the default and quitting restores it.
+  // The ref lets loadDir read the latest value without changing identity, which would
+  // otherwise re-run the startup effect and jump back to home.
+  // (設定ファイルを既定のまま保つためメモリ上だけに持つ。loadDirの参照が変わると起動時の
+  //  effectが再実行されホームに戻ってしまうため、最新値はrefから読む)
+  const [sortOverrides, setSortOverrides] = useState<ReadonlyMap<string, SortOverride>>(new Map());
+  const sortOverridesRef = useRef(sortOverrides);
+
   const loadDir = useCallback(async (path: string, focusName?: string) => {
     setIsLoading(true);
     try {
-      const result = await invoke<FileEntry[]>("list_dir", { path });
+      const result = await invoke<FileEntry[]>("list_dir", {
+        path,
+        sort: sortOverridesRef.current.get(sortKey(path)) ?? null,
+      });
       setEntries(result);
       // Best-effort: watch errors don't affect the already-correct listing.
       // (watchエラーはUIに影響しないのでbest-effortで呼ぶ)
@@ -53,7 +70,10 @@ export function useFileState() {
       return;
     }
 
-    invoke<FileEntry[]>("list_dir", { path: parentPath })
+    invoke<FileEntry[]>("list_dir", {
+      path: parentPath,
+      sort: sortOverridesRef.current.get(sortKey(parentPath)) ?? null,
+    })
       .then((result) => {
         setParentEntries(result);
         // Normalize both sides to NFC before comparing: macOS APFS stores filenames in NFD
@@ -147,8 +167,27 @@ export function useFileState() {
     [loadDir]
   );
 
+  // null returns the directory to the order set in config.toml
+  // (nullを渡すとconfig.tomlの並び順に戻る)
+  const changeSort = useCallback(
+    (sort: SortOverride | null) => {
+      const next = new Map(sortOverridesRef.current);
+      if (sort) next.set(sortKey(currentPath), sort);
+      else next.delete(sortKey(currentPath));
+      sortOverridesRef.current = next;
+      setSortOverrides(next);
+      // A new order is chosen to see what comes first, so start at the top; going back
+      // to the usual order keeps the item that was found
+      // (並べ替えは先頭を見るための操作なのでカーソルを先頭へ。元に戻すときは見つけた項目を保つ)
+      void loadDir(currentPath, sort ? undefined : entries[selectedIndex]?.name);
+    },
+    [currentPath, loadDir, entries, selectedIndex]
+  );
+
   return {
     currentPath,
+    sortOverride: sortOverrides.get(sortKey(currentPath)) ?? null,
+    changeSort,
     entries,
     selectedIndex,
     setSelectedIndex,

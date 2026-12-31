@@ -10,7 +10,8 @@ const DEFAULT_CONFIG: &str = include_str!("../../config/default_config.toml");
 
 // ── Public value types ────────────────────────────────────────────────────────
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum SortBy {
     Name,
     Modified,
@@ -19,7 +20,8 @@ pub enum SortBy {
     Frecency,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum SortOrder {
     Asc,
     Desc,
@@ -91,6 +93,29 @@ impl Default for SortConfig {
             sort_by: SortBy::Name,
             sort_order: SortOrder::Asc,
             dirs_first: true,
+        }
+    }
+}
+
+/// Sort picked in the sort menu. Sent with each listing instead of being written to
+/// config.toml so the user's configured order is never lost
+/// (メニューで選んだ並び順。設定ファイルの並び順を失わないよう、書き込まず一覧取得のたびに受け取る)
+#[derive(Debug, Clone, Copy, Deserialize)]
+pub struct SortOverride {
+    pub sort_by: SortBy,
+    pub sort_order: SortOrder,
+}
+
+impl SortConfig {
+    pub fn with_override(self, sort: SortOverride) -> Self {
+        Self {
+            sort_by: sort.sort_by,
+            sort_order: sort.sort_order,
+            // Asking for e.g. "newest first" means finding one item, which grouping would
+            // bury under every folder; only name order reads naturally when grouped
+            // (「新しい順」などは目的の1件を探す操作なので、フォルダ優先だと埋もれてしまう。
+            //  グループ化が自然なのは名前順だけなので、そのときのみ設定値に従う)
+            dirs_first: self.dirs_first && sort.sort_by == SortBy::Name,
         }
     }
 }
@@ -543,6 +568,31 @@ mod tests {
         let raw: RawAppConfig = toml::from_str(DEFAULT_CONFIG).expect("default config parses");
         let cfg = build_app_config(raw);
         assert_eq!(cfg.global_shortcut.toggle, "cmd+space");
+    }
+
+    #[test]
+    fn sort_override_accepts_the_menu_payload() {
+        let sort: SortOverride =
+            serde_json::from_str(r#"{"sort_by":"modified","sort_order":"desc"}"#).unwrap();
+        let cfg = SortConfig::default().with_override(sort);
+        assert_eq!(cfg.sort_by, SortBy::Modified);
+        assert_eq!(cfg.sort_order, SortOrder::Desc);
+        assert!(!cfg.dirs_first);
+    }
+
+    #[test]
+    fn name_override_keeps_configured_dirs_first() {
+        let sort = SortOverride {
+            sort_by: SortBy::Name,
+            sort_order: SortOrder::Desc,
+        };
+        for dirs_first in [true, false] {
+            let base = SortConfig {
+                dirs_first,
+                ..SortConfig::default()
+            };
+            assert_eq!(base.with_override(sort).dirs_first, dirs_first);
+        }
     }
 
     #[test]

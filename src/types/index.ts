@@ -9,6 +9,14 @@ export interface FileEntry {
   color_label: string; // empty = default folder color
 }
 
+// Field names and values match Rust's SortOverride (RustのSortOverrideと一致させる)
+export type SortBy = "name" | "modified" | "created" | "size" | "frecency";
+
+export interface SortOverride {
+  sort_by: SortBy;
+  sort_order: "asc" | "desc";
+}
+
 export type ClipboardOperation = "copy" | "cut";
 
 export interface StagingEntry {

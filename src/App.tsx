@@ -15,6 +15,7 @@ import HistoryPopup from "./components/HistoryPopup";
 import ContextMenu from "./components/ContextMenu";
 import OpenWithMenu from "./components/OpenWithMenu";
 import ActionsMenu from "./components/ActionsMenu";
+import SortMenu, { sortLabel } from "./components/SortMenu";
 import UpdatePrompt from "./components/UpdatePrompt";
 import OnboardingGuide from "./components/OnboardingGuide";
 import type { FlyingItemData } from "./components/FlyingClone";
@@ -73,6 +74,8 @@ function App() {
     isLoading,
     parentEntries,
     parentSelectedIndex,
+    sortOverride,
+    changeSort,
   } = useFileState();
 
   const fuzzyFinder = useFuzzyFinder(currentPath);
@@ -116,6 +119,9 @@ function App() {
   const toggleGridMode = useCallback(() => {
     setIsGridMode((prev) => !prev);
   }, []);
+
+  const [isSortMenuOpen, setIsSortMenuOpen] = useState(false);
+  const closeSortMenu = useCallback(() => setIsSortMenuOpen(false), []);
 
   const [pendingRename, setPendingRename] = useState<typeof entries[0] | null>(null);
   const [pendingNew, setPendingNew] = useState<"folder" | "file" | null>(null);
@@ -537,7 +543,7 @@ function App() {
     skipPaths: cutPaths,
     onOpenFuzzyFinder: fuzzyFinder.open,
     isFuzzyFinderOpen: fuzzyFinder.isOpen,
-    isBlockingModalOpen: updater.isModalOpen || onboarding.isOpen,
+    isBlockingModalOpen: updater.isModalOpen || onboarding.isOpen || isSortMenuOpen,
     onOpenInlineSearch: inlineSearch.open,
     isInlineSearchOpen: inlineSearch.isOpen,
     isInlineSearchConfirmed: inlineSearch.isConfirmed,
@@ -777,6 +783,7 @@ function App() {
         hasPaste={clipboard.length > 0}
         isOpenWithOpen={openWithMenu.isOpen}
         isActionsOpen={actionsMenu.isOpen}
+        isSortOpen={isSortMenuOpen}
         operationBindings={operationBindings}
         onOpen={() => {
           const entry = entries[selectedIndex];
@@ -788,6 +795,7 @@ function App() {
         }}
         onOpenWith={handleOpenWithFromContextMenu}
         onActions={openActionsMenuFromContextMenu}
+        onSort={isPreviewMode ? undefined : () => setIsSortMenuOpen(true)}
         onRename={() => {
           const entry = entries[selectedIndex];
           if (entry) setPendingRename(entry);
@@ -829,6 +837,35 @@ function App() {
         onClose={closeActionsMenu}
         onActionComplete={(msg) => showToast(msg, "success")}
         onActionError={(msg) => showToast(msg, "error")}
+      />
+      {/* Without this, a forgotten override looks like the config being ignored
+          (切り替えたことを忘れると設定が効いていないように見えるため、適用中は常に示す) */}
+      {sortOverride && !isPreviewMode && (
+        <button
+          className="fixed bottom-3 left-3 px-2.5 py-1 rounded-full bg-zinc-800 border border-zinc-600 text-xs text-zinc-300 hover:text-zinc-100 shadow-lg"
+          style={{ zIndex: 30 }}
+          tabIndex={-1}
+          onClick={() => setIsSortMenuOpen(true)}
+        >
+          {sortLabel(sortOverride)}
+        </button>
+      )}
+      <SortMenu
+        isOpen={isSortMenuOpen}
+        // Beside the context menu when opened from it, like the other submenus
+        // (コンテキストメニューから開いたときは他のサブメニューと同じく隣に並べる)
+        position={
+          contextMenu.position && {
+            x: contextMenu.position.x + 208 + 8,
+            y: contextMenu.position.y,
+          }
+        }
+        current={sortOverride}
+        onSelect={(sort) => {
+          changeSort(sort);
+          contextMenu.close();
+        }}
+        onClose={closeSortMenu}
       />
       {toast && (
         // Fixed bottom-center toast, auto-dismissed after 3 seconds
