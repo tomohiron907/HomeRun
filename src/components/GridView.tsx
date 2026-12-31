@@ -1,4 +1,4 @@
-import { forwardRef, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { forwardRef, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import type { FileEntry } from "../types";
 import type { StagingAction } from "../hooks/useFileOperations";
@@ -6,6 +6,7 @@ import { cacheKeyFor } from "../hooks/useFileIcons";
 import { useBatchFilePreview } from "../hooks/useFilePreview";
 import { getFolderColor } from "../utils/folderColor";
 import { BARE_CURSOR_BG, MARKED_BG } from "../utils/selectionStyle";
+import { useGlide } from "../hooks/useGlide";
 import { beginFileDrag } from "../utils/fileDrag";
 
 const FALLBACK_DIR = "󰉋";
@@ -16,6 +17,9 @@ const FALLBACK_FILE = "󰈙";
 // (仮想スクロールの初期見積り行高。実際の高さはmeasureElementで補正される)
 const ESTIMATED_GRID_ROW_HEIGHT = 150;
 
+// p-2 on the scroll container (スクロールコンテナのp-2ぶん)
+const GRID_PADDING = 8;
+
 
 // A single grid cell: either a real entry or the phantom new folder/file input
 // (グリッドの1セル。実エントリか新規作成用のファントムセルのいずれか)
@@ -24,6 +28,7 @@ type GridCell =
   | { kind: "phantom" };
 
 interface Props {
+  dirPath: string;  // Directory the entries belong to; the cursor glides within it and cuts between two
   entries: FileEntry[];
   selectedIndex: number;
   onSelect: (index: number) => void;
@@ -53,6 +58,7 @@ interface Props {
 }
 
 const GridView = forwardRef<HTMLDivElement, Props>(function GridView({
+  dirPath,
   entries,
   selectedIndex,
   onSelect,
@@ -84,8 +90,6 @@ const GridView = forwardRef<HTMLDivElement, Props>(function GridView({
   const [animatingPaths, setAnimatingPaths] = useState<ReadonlySet<string>>(new Set());
   const [animationType, setAnimationType] = useState<"copy" | "cut" | null>(null);
   const [collapsedPaths, setCollapsedPaths] = useState<Set<string>>(new Set());
-
-  const prevEntriesRef = useRef(entries);
 
   useEffect(() => {
     if (!cutPaths || cutPaths.size === 0) {
@@ -202,17 +206,48 @@ const GridView = forwardRef<HTMLDivElement, Props>(function GridView({
     overscan: 4,
   });
 
-  // Scroll the selected cell's row into view; "center" on directory change, "auto" for j/k
-  // so in-grid movement doesn't jump (ディレクトリ変更時はcenter、j/k移動時はautoでジャンプを抑制する)
-  useEffect(() => {
-    const dirChanged = prevEntriesRef.current !== entries;
-    prevEntriesRef.current = entries;
+  const barRef = useRef<HTMLDivElement>(null);
+  const { moveBar, reveal } = useGlide(containerRef);
+  const placedRef = useRef<{ dirPath: string; pos: number; cols: number; key: string } | null>(null);
+
+  // Runs after every render because cells also move when the window is resized or rows above
+  // are measured (ウィンドウ幅の変更や上の行の実測でもセルは動くため、毎レンダー確認する)
+  useLayoutEffect(() => {
+    const el = containerRef.current;
+    const bar = barRef.current;
     const pos = posOfEntry.get(selectedIndex);
-    if (pos == null) return;
-    rowVirtualizer.scrollToIndex(Math.floor(pos / cols), {
-      align: dirChanged ? "center" : "auto",
-    });
-  }, [selectedIndex, entries, posOfEntry, cols]);
+    if (!el || !bar || pos == null) {
+      placedRef.current = null;
+      return;
+    }
+    const prev = placedRef.current;
+    const sameGrid = prev?.dirPath === dirPath && prev.cols === cols;
+    const row = rowVirtualizer.measurementsCache[Math.floor(pos / cols)];
+    const cell = el.querySelector<HTMLElement>(`[data-entry-index="${selectedIndex}"]`);
+
+    let glide = sameGrid;
+    if (!sameGrid || prev.pos !== pos) {
+      // Rows far away are only estimated until they mount, so leave those jumps to the
+      // virtualizer, which corrects itself as it measures
+      // (遠くの行の高さは推定値のため、実測しながら補正できる仮想スクロール側に任せる)
+      if (sameGrid && cell && row) glide = reveal(row.start, row.end + GRID_PADDING * 2, true);
+      else {
+        glide = false;
+        rowVirtualizer.scrollToIndex(Math.floor(pos / cols), { align: sameGrid ? "auto" : "center" });
+      }
+    }
+    // Not mounted yet: the scroll above brings the cell in with a later render
+    // (まだDOMに無い場合は、上のスクロールで現れた後のレンダーで配置する)
+    bar.style.visibility = cell && row ? "" : "hidden";
+    if (!cell || !row) {
+      placedRef.current = { dirPath, pos, cols, key: "" };
+      return;
+    }
+    const box = { x: cell.offsetLeft, y: row.start + cell.offsetTop, w: cell.offsetWidth, h: cell.offsetHeight };
+    const key = Object.values(box).join();
+    if (!sameGrid || prev.key !== key) moveBar(bar, box, glide && prev?.key !== "");
+    placedRef.current = { dirPath, pos, cols, key };
+  });
 
   const virtualRows = rowVirtualizer.getVirtualItems();
 
@@ -262,6 +297,24 @@ const GridView = forwardRef<HTMLDivElement, Props>(function GridView({
   const hasMarks = (markedPaths?.size ?? 0) > 0;
   const isDraggingMarks = draggingIndex !== null && (markedPaths?.has(entries[draggingIndex]?.path) ?? false);
 
+  const animClassFor = (path: string) => {
+    if (!animatingPaths.has(path)) return "";
+    if (animationType === "copy") return "animate-copy-flash";
+    return animationType === "cut" ? "animate-cut-slide" : "";
+  };
+
+  const cursorEntry = entries[selectedIndex];
+  const barClass = !cursorEntry || newItemType
+    ? "hidden"
+    : [
+        // The cursor can rest on an entry just removed from the marks; solid blue there would
+        // make it look like it is still picked (選択から外した項目が、まだ選ばれているように見えるのを防ぐ)
+        hasMarks && !markedPaths?.has(cursorEntry.path) ? BARE_CURSOR_BG : "bg-blue-600/80",
+        draggingIndex === selectedIndex || isDraggingMarks ? "opacity-40" : "",
+        animationType === "cut" ? animClassFor(cursorEntry.path) : "",
+        cutPaths?.has(cursorEntry.path) ? "opacity-30" : "",
+      ].join(" ");
+
   if (isLoading) {
     return (
       <div className={`${flexClass ?? "flex-1"} flex items-center justify-center text-zinc-500 text-sm`}>
@@ -295,6 +348,9 @@ const GridView = forwardRef<HTMLDivElement, Props>(function GridView({
       {/* Spacer holds the full scroll height while only the visible rows are mounted
           (全行ぶんのスクロール高さをこのdivが確保し、実DOMは可視範囲のみマウントする) */}
       <div className="relative w-full" style={{ height: rowVirtualizer.getTotalSize() }}>
+      <div ref={barRef} data-cursor-bar className="absolute top-0 left-0 pointer-events-none">
+        <div className={`w-full h-full rounded-lg ${barClass}`} />
+      </div>
       {virtualRows.map((virtualRow) => (
         <div
           key={virtualRow.key}
@@ -330,19 +386,12 @@ const GridView = forwardRef<HTMLDivElement, Props>(function GridView({
         const { entry, index } = cell;
         const isSelected = index === selectedIndex && !newItemType;
         const isMarked = markedPaths?.has(entry.path) ?? false;
-        // The cursor can rest on an entry just removed from the marks; solid blue there would
-        // make it look like it is still picked (選択から外した項目が、まだ選ばれているように見えるのを防ぐ)
-        const isBareCursor = isSelected && hasMarks && !isMarked;
         const isCut = cutPaths?.has(entry.path) ?? false;
         // Dim non-matching items during inline search so matches stand out relatively
         // (インライン検索中、非マッチアイテムをdimして相対的にマッチを目立たせる)
         const isDimmed = matchingPaths != null && !matchingPaths.has(entry.path) && !isSelected;
 
-        let animClass = "";
-        if (animatingPaths.has(entry.path)) {
-          if (animationType === "copy") animClass = "animate-copy-flash";
-          else if (animationType === "cut") animClass = "animate-cut-slide";
-        }
+        const animClass = animClassFor(entry.path);
 
         // Prefer thumbnail for image/PDF; fall back to OS icon then Nerd Font glyph
         // (画像・PDFはサムネイル優先、なければOSアイコン、さらになければNerd Fontグリフにフォールバック)
@@ -369,7 +418,7 @@ const GridView = forwardRef<HTMLDivElement, Props>(function GridView({
               }}
               className={`flex flex-col items-center gap-1 p-2 rounded-lg cursor-pointer
                 ${draggingIndex === index || (isMarked && isDraggingMarks) ? "opacity-40" : ""}
-                ${isBareCursor ? BARE_CURSOR_BG : isSelected ? "bg-blue-600/80 text-white" : isMarked ? MARKED_BG : hoveredIndex === index && draggingIndex === null ? "bg-zinc-700/30" : ""}
+                ${isSelected ? "" : isMarked ? MARKED_BG : hoveredIndex === index && draggingIndex === null ? "bg-zinc-700/30" : ""}
                 ${isCut ? "opacity-30" : ""}
                 ${isDimmed ? "opacity-30 pointer-events-none" : ""}
                 ${animClass}`}
