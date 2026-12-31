@@ -2,6 +2,7 @@ import { useState, useCallback, useEffect, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { FileEntry, SortOverride } from "../types";
+import { normalizePath, parentOf } from "../utils/path";
 
 // Fire-and-forget helper so callers don't need to handle the Promise
 // (呼び出し元でPromise処理が不要なようfireAndForgetラッパーとして定義する)
@@ -9,10 +10,32 @@ function recordAccess(path: string): void {
   invoke("record_access", { path }).catch(console.error);
 }
 
-// "~/" in config expands with a trailing slash while paths built by goUp have none, so both
-// must map to the same directory (設定の"~/"由来のパスは末尾スラッシュ付きになるため正規化する)
-function sortKey(path: string): string {
-  return path.replace(/\/+$/, "") || "/";
+
+// Loads faster than this never show "Loading…" (これより速い読み込みでは「Loading…」を出さない)
+const SLOW_LOAD_MS = 200;
+const PARENT_WAIT_MS = 50;
+
+interface ParentColumn {
+  entries: FileEntry[];
+  selectedIndex: number;
+}
+
+async function listParent(path: string, sort: SortOverride | null): Promise<ParentColumn> {
+  const parentPath = parentOf(path);
+  // At root there is no parent, so clear the column
+  if (parentPath === null) return { entries: [], selectedIndex: 0 };
+  try {
+    const entries = await invoke<FileEntry[]>("list_dir", { path: parentPath, sort });
+    // Normalize both sides to NFC before comparing: macOS APFS stores filenames in NFD
+    // while paths constructed from hardcoded strings (e.g. Google Drive's "マイドライブ")
+    // arrive as NFC, so a raw === comparison would silently fail and fall back to index 0.
+    // (macOSはファイル名をNFDで保存するため、NFCパスと直接比較すると常に-1になる)
+    const name = path.slice(path.lastIndexOf("/") + 1).normalize();
+    const idx = entries.findIndex((e) => e.name.normalize() === name);
+    return { entries, selectedIndex: Math.max(idx, 0) };
+  } catch {
+    return { entries: [], selectedIndex: 0 };
+  }
 }
 
 export function useFileState() {
@@ -31,14 +54,72 @@ export function useFileState() {
   const [sortOverrides, setSortOverrides] = useState<ReadonlyMap<string, SortOverride>>(new Map());
   const sortOverridesRef = useRef(sortOverrides);
 
+  // What the columns are showing, as opposed to currentPath, which changes at the key press
+  // (currentPathはキーを押した時点で変わるため、実際に表示中のパスは別に持つ)
+  const [listedPath, setListedPath] = useState("");
+  const [parentListedPath, setParentListedPath] = useState("");
+  const parentShownForRef = useRef<string | null>(null);
+  const loadSeqRef = useRef(0);
+  const loadTargetRef = useRef("");
+
   const loadDir = useCallback(async (path: string, focusName?: string) => {
-    setIsLoading(true);
+    const seq = ++loadSeqRef.current;
+    const key = normalizePath(path);
+    loadTargetRef.current = key;
+
+    // Keep showing the old list until the new one arrives: blanking it for the few
+    // milliseconds a normal folder takes is what made every move look like a cut
+    // (通常のフォルダは数msで読めるため、その間は前の一覧を残す。一瞬消えると動きが途切れて見える)
+    const slowTimer = setTimeout(() => setIsLoading(true), SLOW_LOAD_MS);
+
+    // The parent stays the same on a reload, so it is only fetched when the directory changes
+    // (同じディレクトリの再読み込みでは親は変わらないため、移動時だけ取得する)
+    let parentShown = false;
+    const showParent = (parent: ParentColumn) => {
+      if (parentShown || loadTargetRef.current !== key) return;
+      parentShown = true;
+      parentShownForRef.current = key;
+      setParentListedPath(parentOf(key) ?? "");
+      setParentEntries(parent.entries);
+      setParentSelectedIndex(parent.selectedIndex);
+    };
+    const parentLoad =
+      parentShownForRef.current === key
+        ? null
+        : listParent(key, sortOverridesRef.current.get(parentOf(key) ?? "") ?? null);
+
     try {
-      const result = await invoke<FileEntry[]>("list_dir", {
-        path,
-        sort: sortOverridesRef.current.get(sortKey(path)) ?? null,
-      });
+      let result: FileEntry[] = [];
+      let failed = false;
+      try {
+        result = await invoke<FileEntry[]>("list_dir", {
+          path,
+          sort: sortOverridesRef.current.get(key) ?? null,
+        });
+      } catch (err) {
+        console.error("Failed to list directory:", err);
+        failed = true;
+      }
+
+      // Both columns have to change in the same frame to slide as one, but a slow parent
+      // (e.g. a cloud drive) must not hold up the list
+      // (2つの列を一体で動かすため同じフレームで切り替える。ただし親が遅い場合は待たない)
+      const parent = parentLoad
+        ? await Promise.race([
+            parentLoad,
+            new Promise<null>((resolve) => setTimeout(() => resolve(null), PARENT_WAIT_MS)),
+          ])
+        : null;
+
+      // A newer move overtook this one (より新しい移動に追い越された結果は捨てる)
+      if (seq !== loadSeqRef.current) return;
+
+      setListedPath(key);
       setEntries(result);
+      if (parent) showParent(parent);
+      else void parentLoad?.then(showParent);
+      if (failed) return;
+
       // Best-effort: watch errors don't affect the already-correct listing.
       // (watchエラーはUIに影響しないのでbest-effortで呼ぶ)
       invoke("set_watch_dir", { path }).catch(console.error);
@@ -49,44 +130,11 @@ export function useFileState() {
       } else {
         setSelectedIndex(0);
       }
-    } catch (err) {
-      console.error("Failed to list directory:", err);
-      setEntries([]);
     } finally {
-      setIsLoading(false);
+      clearTimeout(slowTimer);
+      if (seq === loadSeqRef.current) setIsLoading(false);
     }
   }, []);
-
-  // Sync the parent column whenever the active directory changes
-  useEffect(() => {
-    const parts = currentPath.split("/").filter(Boolean);
-    const currentDirName = parts[parts.length - 1];
-    const parentPath = parts.length > 0 ? "/" + parts.slice(0, -1).join("/") : null;
-
-    // At root there is no parent, so clear the column
-    if (!parentPath) {
-      setParentEntries([]);
-      setParentSelectedIndex(0);
-      return;
-    }
-
-    invoke<FileEntry[]>("list_dir", {
-      path: parentPath,
-      sort: sortOverridesRef.current.get(sortKey(parentPath)) ?? null,
-    })
-      .then((result) => {
-        setParentEntries(result);
-        // Normalize both sides to NFC before comparing: macOS APFS stores filenames in NFD
-        // while paths constructed from hardcoded strings (e.g. Google Drive's "マイドライブ")
-        // arrive as NFC, so a raw === comparison would silently fail and fall back to index 0.
-        // (macOSはファイル名をNFDで保存するため、NFCパスと直接比較すると常に-1になる)
-        const norm = (s: string) => s.normalize();
-        const normalizedDirName = norm(currentDirName);
-        const idx = result.findIndex((e) => norm(e.name) === normalizedDirName);
-        setParentSelectedIndex(idx >= 0 ? idx : 0);
-      })
-      .catch(() => setParentEntries([]));
-  }, [currentPath]);
 
   // Reload the directory when an external app modifies it.
   // The payload check prevents stale events from a previous directory's watcher
@@ -172,8 +220,8 @@ export function useFileState() {
   const changeSort = useCallback(
     (sort: SortOverride | null) => {
       const next = new Map(sortOverridesRef.current);
-      if (sort) next.set(sortKey(currentPath), sort);
-      else next.delete(sortKey(currentPath));
+      if (sort) next.set(normalizePath(currentPath), sort);
+      else next.delete(normalizePath(currentPath));
       sortOverridesRef.current = next;
       setSortOverrides(next);
       // A new order is chosen to see what comes first, so start at the top; going back
@@ -194,7 +242,7 @@ export function useFileState() {
   return {
     currentPath,
     refresh,
-    sortOverride: sortOverrides.get(sortKey(currentPath)) ?? null,
+    sortOverride: sortOverrides.get(normalizePath(currentPath)) ?? null,
     changeSort,
     entries,
     selectedIndex,
@@ -206,5 +254,7 @@ export function useFileState() {
     isLoading,
     parentEntries,
     parentSelectedIndex,
+    listedPath,
+    parentListedPath,
   };
 }

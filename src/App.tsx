@@ -35,6 +35,7 @@ import { useHistoryPopup } from "./hooks/useHistoryPopup";
 import type { HistoryEntry } from "./hooks/useHistoryPopup";
 import { useContextMenu } from "./hooks/useContextMenu";
 import { useUpdater } from "./hooks/useUpdater";
+import { useColumnSlide } from "./hooks/useColumnSlide";
 import { useOnboarding } from "./hooks/useOnboarding";
 
 interface OperationKeybindings {
@@ -87,6 +88,8 @@ function App() {
     isLoading,
     parentEntries,
     parentSelectedIndex,
+    listedPath,
+    parentListedPath,
     sortOverride,
     changeSort,
     refresh,
@@ -619,8 +622,15 @@ function App() {
     return () => unlisten?.();
   }, []);
 
-  // Combine both columns so icons are fetched for all visible entries in one pass
-  const icons = useFileIcons([...parentEntries, ...entries]);
+  // Combine both columns so icons are fetched for all visible entries in one pass.
+  // Memoized so a held j/k does not walk every entry of a large folder on each step
+  // (大きなフォルダでj/kを長押ししたとき、1回ごとに全エントリを走査しないようメモ化する)
+  const iconEntries = useMemo(() => [...parentEntries, ...entries], [parentEntries, entries]);
+  const icons = useFileIcons(iconEntries);
+
+  const columnsRef = useRef<HTMLDivElement>(null);
+  const scrollMemoryRef = useRef(new Map<string, number>());
+  useColumnSlide(columnsRef, listedPath, !isPreviewMode && !isGridMode);
 
   const selectedEntry = entries[selectedIndex] ?? null;
   const selectedJumpKeys = Object.keys(jumpTargets)
@@ -646,13 +656,15 @@ function App() {
 
   return (
     <div className={`relative flex flex-col h-screen bg-zinc-900/5 text-zinc-100 font-mono select-none rounded-xl overflow-hidden border ${import.meta.env.DEV ? "border-2 border-blue-300" : "border-white/40"}`}>
-      <div className="flex flex-1 overflow-hidden">
+      <div ref={columnsRef} className="flex flex-1 overflow-hidden">
         {/* Hide parent column only in preview mode; grid mode keeps it as a navigation anchor
             (親カラムはプレビューモード時のみ非表示。グリッドモードではナビゲーションの基点として残す) */}
         {!isPreviewMode && (
           <ColumnView
             flexClass={isGridMode ? "flex-[2]" : "flex-[3]"}
             isActive={false}
+            dirPath={parentListedPath}
+            scrollMemory={scrollMemoryRef.current}
             entries={parentEntries}
             selectedIndex={parentSelectedIndex}
             onSelect={() => { }}
@@ -672,6 +684,7 @@ function App() {
           <GridView
             ref={columnViewRef}
             flexClass="flex-[8]"
+            dirPath={listedPath}
             entries={entries}
             selectedIndex={selectedIndex}
             onSelect={selectOnly}
@@ -710,6 +723,8 @@ function App() {
             <ColumnView
               ref={columnViewRef}
               flexClass={isPreviewMode ? "flex-[2]" : "flex-[4]"}
+              dirPath={listedPath}
+              scrollMemory={scrollMemoryRef.current}
               entries={entries}
               selectedIndex={selectedIndex}
               onSelect={selectOnly}

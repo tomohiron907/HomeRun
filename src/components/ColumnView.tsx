@@ -1,10 +1,11 @@
-import { forwardRef, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { forwardRef, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import type { FileEntry } from "../types";
 import type { StagingAction } from "../hooks/useFileOperations";
 import { cacheKeyFor } from "../hooks/useFileIcons";
 import { getFolderColor } from "../utils/folderColor";
 import { BARE_CURSOR_BG, MARKED_BG } from "../utils/selectionStyle";
+import { useGlide } from "../hooks/useGlide";
 import { beginFileDrag } from "../utils/fileDrag";
 
 const FALLBACK_DIR = "󰉋";
@@ -16,6 +17,8 @@ const FALLBACK_FILE = "󰈙";
 const ESTIMATED_ROW_HEIGHT = 28;
 
 interface Props {
+  dirPath: string;  // Directory the entries belong to; the cursor glides within it and cuts between two
+  scrollMemory?: Map<string, number>;  // Last scroll position per directory, shared by both columns
   entries: FileEntry[];
   selectedIndex: number;
   onSelect: (index: number) => void;
@@ -51,6 +54,8 @@ function formatSize(bytes: number): string {
 }
 
 const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
+  dirPath,
+  scrollMemory,
   entries,
   selectedIndex,
   onSelect,
@@ -86,7 +91,6 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
     if (typeof ref === "function") ref(el);
     else if (ref) (ref as React.MutableRefObject<HTMLDivElement | null>).current = el;
   }, [ref]);
-  const prevEntriesRef = useRef(entries);
   const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
 
@@ -207,17 +211,80 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
     overscan: 12,
   });
 
-  // Center on directory change; use "auto" for in-list j/k movement to avoid jarring jumps
-  useEffect(() => {
-    const dirChanged = prevEntriesRef.current !== entries;
-    prevEntriesRef.current = entries;
+  const barRef = useRef<HTMLDivElement>(null);
+  const { moveBar, reveal } = useGlide(scrollRef);
+  const [, rerender] = useReducer((n: number) => n + 1, 0);
+  const placedRef = useRef<{
+    bar: HTMLElement;
+    dirPath: string;
+    selectedIndex: number;
+    virtualPosOf: Map<number, number>;
+    start: number;
+    size: number;
+  } | null>(null);
+
+  // Runs after every render because a row's position can also shift when rows above it are
+  // measured. Before paint, so the list never shows a frame at the wrong scroll position.
+  // (上の行の実測で位置がずれることもあるため毎レンダー確認する。誤った位置が一瞬見えないよう描画前に行う)
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    const bar = barRef.current;
     const pos = virtualPosOf.get(selectedIndex);
-    if (pos == null) return;
-    rowVirtualizer.scrollToIndex(pos, { align: dirChanged ? "center" : "auto" });
-  }, [selectedIndex, entries, virtualPosOf]);
+    const row = pos === undefined ? undefined : rowVirtualizer.measurementsCache[pos];
+    if (!el || !bar || !row) {
+      placedRef.current = null;
+      return;
+    }
+    const prev = placedRef.current;
+    const sameList = prev?.bar === bar && prev.dirPath === dirPath;
+    const moved = !sameList || prev.selectedIndex !== selectedIndex || prev.virtualPosOf !== virtualPosOf;
+    if (!moved && prev.start === row.start && prev.size === row.size) return;
+    placedRef.current = { bar, dirPath, selectedIndex, virtualPosOf, start: row.start, size: row.size };
+
+    let glide = sameList;
+    if (!sameList) {
+      // A list that moves over from the other column keeps its scroll position, so the rows
+      // slide sideways without also jumping up or down
+      // (隣の列から移ってきた一覧はスクロール位置を引き継ぎ、横移動中に上下へ飛ばないようにする)
+      el.scrollTop = scrollMemory?.get(dirPath) ?? row.start - (el.clientHeight - row.size) / 2;
+      reveal(row.start, row.start + row.size, false);
+      scrollMemory?.set(dirPath, el.scrollTop);
+    } else if (moved) {
+      glide = reveal(row.start, row.start + row.size, true);
+    }
+    moveBar(bar, { x: 0, y: row.start, w: null, h: row.size }, glide);
+    if (!glide && rowVirtualizer.scrollOffset !== el.scrollTop) {
+      // The scroll event only arrives after paint, which would show one frame without rows
+      // (scrollイベントは描画後に届き、行のない1フレームが見えてしまうため先に反映する)
+      rowVirtualizer.scrollOffset = el.scrollTop;
+      rerender();
+    }
+  });
 
   const hasMarks = (markedPaths?.size ?? 0) > 0;
   const isDraggingMarks = draggingIndex !== null && (markedPaths?.has(entries[draggingIndex]?.path) ?? false);
+
+  // Determine animation class based on the current staging action
+  // (ステージング操作に応じたアニメーションクラスを決定する)
+  const animClassFor = (path: string) => {
+    if (!animatingPaths.has(path)) return "";
+    if (animationType === "copy") return "animate-copy-flash";
+    return animationType === "cut" ? "animate-cut-slide" : "";
+  };
+
+  const cursorEntry = entries[selectedIndex];
+  const barClass = !cursorEntry || newItemType
+    ? "hidden"
+    : [
+        hasMarks && !markedPaths?.has(cursorEntry.path)
+          ? BARE_CURSOR_BG
+          // Inactive columns use zinc highlight so the active column's blue stands out clearly
+          : isActive !== false ? "bg-blue-600/80" : "bg-zinc-700/60",
+        draggingIndex === selectedIndex || isDraggingMarks ? "opacity-40" : "",
+        // A cut row slides away, and its highlight has to leave with it
+        // (カットした行は横に滑って消えるため、ハイライトも一緒に動かす)
+        animationType === "cut" ? animClassFor(cursorEntry.path) : "",
+      ].join(" ");
 
   if (isLoading) {
     return (
@@ -239,10 +306,20 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
     // tabIndex allows this div to receive DOM focus so keyboard state is clear
     // outline-none suppresses the browser's default focus ring
     // (tabIndexでDOMフォーカスを受け取れるようにし、outline-noneでデフォルトのフォーカスリングを非表示にする)
-    <div ref={mergedRef} tabIndex={-1} className={`${flexClass ?? "flex-1"} overflow-y-auto border-r border-zinc-700/50 outline-none`}>
+    <div
+      ref={mergedRef}
+      tabIndex={-1}
+      onScroll={(e) => scrollMemory?.set(dirPath, e.currentTarget.scrollTop)}
+      className={`${flexClass ?? "flex-1"} overflow-y-auto border-r border-zinc-700/50 outline-none`}
+    >
       {/* Spacer holds the full scroll height while only the visible window is mounted
           (全行ぶんのスクロール高さをこのdivが確保し、実DOMは可視範囲のみマウントする) */}
       <div className="relative w-full" style={{ height: rowVirtualizer.getTotalSize() }}>
+      {/* One bar shared by all rows, since a background owned by each row can only blink from
+          row to row (行ごとの背景では瞬間的に切り替わるしかないため、全行で1本のバーを共有する) */}
+      <div ref={barRef} data-cursor-bar className="absolute top-0 left-0 w-full pointer-events-none">
+        <div className={`w-full h-full ${barClass}`} />
+      </div>
       {rowVirtualizer.getVirtualItems().map((virtualRow) => {
         const origIdx = displayIndices[virtualRow.index];
         const entry = entries[origIdx];
@@ -254,22 +331,12 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
         // The cursor can rest on an entry just removed from the marks; solid blue there would
         // make it look like it is still picked (選択から外した項目が、まだ選ばれているように見えるのを防ぐ)
         const isBareCursor = isSelected && hasMarks && !isMarked;
-        // Inactive columns use zinc highlight so the active column's blue stands out clearly
-        const selectedBg = isActive !== false
-          ? "bg-blue-600/80 text-white"
-          : "bg-zinc-700/60 text-zinc-300";
 
         // Dim non-matching rows during inline search so matches stand out relatively
         // (インライン検索中、非マッチ行をdimして相対的にマッチ行を目立たせる)
         const isDimmed = matchingPaths != null && !matchingPaths.has(entry.path) && !isSelected;
 
-        // Determine animation class based on the current staging action
-        // (ステージング操作に応じたアニメーションクラスを決定する)
-        let animClass = "";
-        if (animatingPaths.has(entry.path)) {
-          if (animationType === "copy") animClass = "animate-copy-flash";
-          else if (animationType === "cut") animClass = "animate-cut-slide";
-        }
+        const animClass = animClassFor(entry.path);
 
         // Hide entries that have been cut and whose animation has completed
         // (カット済みかつアニメーション完了のエントリを折りたたんで非表示にする)
@@ -290,10 +357,8 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
             <div
               data-entry-index={origIdx}
               onMouseDown={(e) => handleMouseDown(e, entry, origIdx)}
-              className={`flex items-center px-3 gap-2 text-sm cursor-pointer ${draggingIndex === origIdx || (isMarked && isDraggingMarks) ? "opacity-40" : ""} ${isBareCursor
-                ? BARE_CURSOR_BG
-                : isSelected
-                ? selectedBg
+              className={`flex items-center px-3 gap-2 text-sm cursor-pointer ${draggingIndex === origIdx || (isMarked && isDraggingMarks) ? "opacity-40" : ""} ${isSelected
+                ? (isActive !== false && !isBareCursor ? "text-white" : "text-zinc-300")
                 : isMarked
                 ? MARKED_BG
                 : `text-zinc-300 ${hoveredIndex === origIdx && draggingIndex === null ? "bg-zinc-700/30" : ""}`
