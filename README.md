@@ -24,6 +24,10 @@ HomeRun lives in the menu bar. Press a global hotkey to bring it up, go where yo
 
 macOS 12.0 or later. HomeRun relies on macOS APIs and does not run on Windows or Linux.
 
+## Install
+
+[Download the latest version](https://homerun.crosslayer.co.jp), open the DMG, and drag HomeRun to Applications. The app is signed and notarized by Apple, and updates itself when you agree to it.
+
 ## Build from source
 
 You need the Xcode Command Line Tools (`xcode-select --install`), [Rust](https://rustup.rs) and [Node.js](https://nodejs.org) 18 or later.
