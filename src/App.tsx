@@ -56,6 +56,7 @@ interface OperationKeybindings {
   open_in_terminal: string;
   actions: string;
   airdrop: string;
+  toggle_select: string;
   settings: string;
 }
 
@@ -228,7 +229,7 @@ function App() {
 
   const [jumpTargets, setJumpTargets] = useState<Record<string, string>>({});
   const [operationBindings, setOperationBindings] =
-    useState<OperationKeybindings>({ delete: "cmd+backspace", copy: "cmd+c", cut: "cmd+x", paste: "cmd+v", quick_look: "space", rename: "cmd+r", favorites: "cmd+g", context_menu: "cmd+j", new_folder: "cmd+shift+n", new_file: "cmd+n", history: "cmd+y", copy_path: "cmd+p", grid_mode_toggle: "tab", fuzzy_finder: "cmd+shift+f", inline_search: "cmd+f", open_in_terminal: "cmd+t", actions: "cmd+shift+x", airdrop: "cmd+i", settings: "cmd+," });
+    useState<OperationKeybindings>({ delete: "cmd+backspace", copy: "cmd+c", cut: "cmd+x", paste: "cmd+v", quick_look: "space", rename: "cmd+r", favorites: "cmd+g", context_menu: "cmd+j", new_folder: "cmd+shift+n", new_file: "cmd+n", history: "cmd+y", copy_path: "cmd+p", grid_mode_toggle: "tab", fuzzy_finder: "cmd+shift+f", inline_search: "cmd+f", open_in_terminal: "cmd+t", actions: "cmd+shift+x", airdrop: "cmd+i", toggle_select: "v", settings: "cmd+," });
 
   const {
     clipboard,
@@ -441,7 +442,7 @@ function App() {
       }),
     [isGridMode, entries, inlineSearch.displayIndices, cutPaths, matchingPaths]
   );
-  const { markedPaths, clearMarks, moveTo, toggleAt, extendTo } = useMultiSelect(
+  const { markedPaths, clearMarks, selectOnly, moveCursor, toggleAt, extendTo } = useMultiSelect(
     entries,
     selectedIndex,
     setSelectedIndex,
@@ -504,7 +505,8 @@ function App() {
     selectedIndex,
     entriesCount: entries.length,
     entries,
-    setSelectedIndex: moveTo,
+    setSelectedIndex: moveCursor,
+    onToggleMark: () => toggleAt(selectedIndex),
     extendMarks: extendTo,
     markedCount: markedPaths.size,
     clearMarks,
@@ -690,7 +692,7 @@ function App() {
             flexClass="flex-[8]"
             entries={entries}
             selectedIndex={selectedIndex}
-            onSelect={moveTo}
+            onSelect={selectOnly}
             markedPaths={markedPaths}
             onToggleMark={toggleAt}
             onExtendMarks={extendTo}
@@ -727,7 +729,7 @@ function App() {
               flexClass={isPreviewMode ? "flex-[2]" : "flex-[4]"}
               entries={entries}
               selectedIndex={selectedIndex}
-              onSelect={moveTo}
+              onSelect={selectOnly}
               markedPaths={markedPaths}
               onToggleMark={toggleAt}
               onExtendMarks={extendTo}
@@ -937,7 +939,7 @@ function App() {
           )}
           {/* Marked rows can be scrolled out of view, so the count tells what a drag will carry
               (選択した行は画面外にあることもあるため、ドラッグで運ぶ件数を示す) */}
-          {markedPaths.size > 1 && (
+          {markedPaths.size > 0 && (
             <span className="px-2.5 py-1 rounded-full bg-blue-600 text-xs text-white shadow-lg">
               {markedPaths.size} selected
             </span>

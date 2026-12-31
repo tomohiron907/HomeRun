@@ -149,6 +149,9 @@ new_file   = "cmd+n"              # Create a file inline, below the cursor
 copy_path  = "cmd+p"              # Copy the selected item's path
 airdrop    = "cmd+i"              # Share the selected item via AirDrop
 
+# ── Selecting several items ──
+toggle_select = "v"               # Add the item to, or remove it from, the selection
+
 # ── Search & navigation ──
 inline_search = "cmd+f"           # Filter filenames in the current directory
 fuzzy_finder  = "cmd+shift+f"     # Global fuzzy finder over [fuzzy_finder]

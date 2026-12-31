@@ -7,6 +7,7 @@ interface KeybindingOptions {
   entries: { path: string }[];  // Needed to check skip paths by index
   setSelectedIndex: (index: number) => void;
   extendMarks: (index: number) => void;
+  onToggleMark: () => void;
   markedCount: number;
   clearMarks: () => void;
   navigate: () => void;
@@ -14,7 +15,7 @@ interface KeybindingOptions {
   openSelected: () => void;
   jumpTargets: Record<string, string>;
   jumpToDirectory: (path: string) => void;
-  operationBindings: { delete: string; copy: string; cut: string; paste: string; quick_look: string; rename: string; favorites: string; context_menu: string; new_folder: string; new_file: string; history: string; copy_path: string; grid_mode_toggle: string; fuzzy_finder: string; inline_search: string; open_in_terminal: string; actions: string; airdrop: string; settings: string };
+  operationBindings: { delete: string; copy: string; cut: string; paste: string; quick_look: string; rename: string; favorites: string; context_menu: string; new_folder: string; new_file: string; history: string; copy_path: string; grid_mode_toggle: string; fuzzy_finder: string; inline_search: string; open_in_terminal: string; actions: string; airdrop: string; toggle_select: string; settings: string };
   copySelected: () => void;
   cutSelected: () => void;
   deleteSelected: () => void;
@@ -80,6 +81,7 @@ export function useKeybindings({
   entries,
   setSelectedIndex,
   extendMarks,
+  onToggleMark,
   markedCount,
   clearMarks,
   navigate,
@@ -358,6 +360,15 @@ export function useKeybindings({
         return;
       }
 
+      // Checked after every other shortcut so that a config written before this key existed
+      // keeps working if it already uses the same one
+      // (このキーができる前の設定で同じキーを使っていても、そちらが優先されるよう最後に判定する)
+      if (matchesKeybinding(e, operationBindings.toggle_select)) {
+        e.preventDefault();
+        onToggleMark();
+        return;
+      }
+
       // shiftKey rather than the letter's case, so that Caps Lock doesn't start marking
       // (Caps Lock中のJ/Kで選択が始まらないよう、大文字かどうかではなくshiftKeyで判定する)
       const moveCursor = e.shiftKey ? extendMarks : setSelectedIndex;
@@ -550,6 +561,7 @@ export function useKeybindings({
     entries,
     setSelectedIndex,
     extendMarks,
+    onToggleMark,
     markedCount,
     clearMarks,
     navigate,

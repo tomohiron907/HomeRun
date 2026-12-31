@@ -36,6 +36,7 @@ pub struct OperationKeybindingsDto {
     pub open_in_terminal: String,
     pub actions: String,
     pub airdrop: String,
+    pub toggle_select: String,
     pub settings: String,
 }
 
@@ -63,6 +64,7 @@ impl From<crate::config::OperationKeybindings> for OperationKeybindingsDto {
             open_in_terminal: kb.open_in_terminal,
             actions: kb.actions,
             airdrop: kb.airdrop,
+            toggle_select: kb.toggle_select,
             settings: kb.settings,
         }
     }

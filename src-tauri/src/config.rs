@@ -49,6 +49,7 @@ pub struct OperationKeybindings {
     pub open_in_terminal: String,
     pub actions: String,
     pub airdrop: String,
+    pub toggle_select: String,
     pub settings: String,
 }
 
@@ -73,6 +74,7 @@ impl Default for OperationKeybindings {
             open_in_terminal: "cmd+t".to_string(),
             actions: "cmd+shift+x".to_string(),
             airdrop: "cmd+i".to_string(),
+            toggle_select: "v".to_string(),
             settings: "cmd+,".to_string(),
         }
     }
@@ -230,6 +232,7 @@ struct RawKeybindingsConfig {
     open_in_terminal: Option<String>,
     actions: Option<String>,
     airdrop: Option<String>,
+    toggle_select: Option<String>,
     settings: Option<String>,
 }
 
@@ -376,6 +379,10 @@ fn build_app_config(raw: RawAppConfig) -> AppConfig {
             .unwrap_or(defaults_kb.open_in_terminal),
         actions: raw.keybindings.actions.unwrap_or(defaults_kb.actions),
         airdrop: raw.keybindings.airdrop.unwrap_or(defaults_kb.airdrop),
+        toggle_select: raw
+            .keybindings
+            .toggle_select
+            .unwrap_or(defaults_kb.toggle_select),
         settings: raw.keybindings.settings.unwrap_or(defaults_kb.settings),
     };
 

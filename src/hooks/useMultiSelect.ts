@@ -3,10 +3,12 @@ import type { FileEntry } from "../types";
 
 const NONE: ReadonlySet<string> = new Set();
 
-/// Marks several entries on top of the single cursor, following Finder's rules: Cmd+click
-/// toggles, Shift extends from the last plain position, any plain move drops the marks.
+/// Marks several entries on top of the single cursor. Clicks follow Finder's rules, where a
+/// plain one drops the marks. Keyboard moves keep them, otherwise entries that aren't next to
+/// each other could not be picked without the mouse.
 /// Paths are stored rather than indices so a reload or re-sort keeps the same files marked.
-/// (Finderと同じ規則。再読み込みや並べ替えで別のファイルに移らないよう、indexではなくパスで持つ)
+/// (クリックはFinderと同じ規則。キーボードの移動では、離れた項目もマウスなしで選べるよう選択を保つ。
+///  再読み込みや並べ替えで別のファイルに移らないよう、indexではなくパスで持つ)
 export function useMultiSelect(
   entries: FileEntry[],
   selectedIndex: number,
@@ -44,11 +46,19 @@ export function useMultiSelect(
     baseRef.current = NONE;
   }, []);
 
-  const moveTo = useCallback((index: number) => {
+  const selectOnly = useCallback((index: number) => {
     clearMarks();
     chosenRef.current = entries[index]?.path ?? null;
     setCursor(index);
   }, [clearMarks, entries, setCursor]);
+
+  const moveCursor = useCallback((index: number) => {
+    // The next Shift range starts here and adds to what is already marked
+    // (次のShift範囲はここから始め、選択済みのものに足す)
+    anchorRef.current = null;
+    chosenRef.current = entries[index]?.path ?? null;
+    setCursor(index);
+  }, [entries, setCursor]);
 
   const toggleAt = useCallback((index: number) => {
     const path = entries[index]?.path;
@@ -93,5 +103,5 @@ export function useMultiSelect(
     setCursor(index);
   }, [entries, selectedIndex, markedPaths, selectableOrder, setCursor]);
 
-  return { markedPaths, clearMarks, moveTo, toggleAt, extendTo };
+  return { markedPaths, clearMarks, selectOnly, moveCursor, toggleAt, extendTo };
 }
