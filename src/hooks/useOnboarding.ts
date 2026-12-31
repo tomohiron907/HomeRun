@@ -25,6 +25,7 @@ export type OperationKeys = {
   actions: string;
   airdrop: string;
   settings: string;
+  sort_menu: string;
 };
 
 /// Key bindings the guide shows. They come from the backend rather than being hardcoded

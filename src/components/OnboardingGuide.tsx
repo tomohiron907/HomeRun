@@ -169,6 +169,7 @@ export function OnboardingGuide({ keys, isOpen, onClose }: Props) {
             <Section title="View">
               <Row keys={[formatBinding(ops.quick_look)]} label="Quick Look preview" />
               <Row keys={[formatBinding(ops.grid_mode_toggle)]} label="Thumbnail grid view" />
+              <Row keys={[formatBinding(ops.sort_menu)]} label="Change sort order" />
             </Section>
 
             <Section title="In grid view">

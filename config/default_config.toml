@@ -158,6 +158,7 @@ history       = "cmd+y"           # Visited-directory history popup
 # ── View ──
 quick_look       = "space"        # Toggle Quick Look preview
 grid_mode_toggle = "tab"          # Toggle thumbnail grid view
+sort_menu        = "cmd+s"        # Change the sort order of this directory until quit
 
 # ── Menus & system ──
 context_menu     = "cmd+j"        # Context menu

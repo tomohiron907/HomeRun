@@ -15,6 +15,7 @@ import HistoryPopup from "./components/HistoryPopup";
 import ContextMenu from "./components/ContextMenu";
 import OpenWithMenu from "./components/OpenWithMenu";
 import ActionsMenu from "./components/ActionsMenu";
+import SortMenu, { sortLabel } from "./components/SortMenu";
 import UpdatePrompt from "./components/UpdatePrompt";
 import OnboardingGuide from "./components/OnboardingGuide";
 import type { FlyingItemData } from "./components/FlyingClone";
@@ -53,6 +54,7 @@ interface OperationKeybindings {
   actions: string;
   airdrop: string;
   settings: string;
+  sort_menu: string;
 }
 
 function App() {
@@ -73,6 +75,8 @@ function App() {
     isLoading,
     parentEntries,
     parentSelectedIndex,
+    sortOverride,
+    changeSort,
   } = useFileState();
 
   const fuzzyFinder = useFuzzyFinder(currentPath);
@@ -116,6 +120,9 @@ function App() {
   const toggleGridMode = useCallback(() => {
     setIsGridMode((prev) => !prev);
   }, []);
+
+  const [isSortMenuOpen, setIsSortMenuOpen] = useState(false);
+  const closeSortMenu = useCallback(() => setIsSortMenuOpen(false), []);
 
   const [pendingRename, setPendingRename] = useState<typeof entries[0] | null>(null);
   const [pendingNew, setPendingNew] = useState<"folder" | "file" | null>(null);
@@ -200,7 +207,7 @@ function App() {
 
   const [jumpTargets, setJumpTargets] = useState<Record<string, string>>({});
   const [operationBindings, setOperationBindings] =
-    useState<OperationKeybindings>({ delete: "cmd+backspace", copy: "cmd+c", cut: "cmd+x", paste: "cmd+v", quick_look: "space", rename: "cmd+r", favorites: "cmd+g", context_menu: "cmd+j", new_folder: "cmd+shift+n", new_file: "cmd+n", history: "cmd+y", copy_path: "cmd+p", grid_mode_toggle: "tab", fuzzy_finder: "cmd+shift+f", inline_search: "cmd+f", open_in_terminal: "cmd+t", actions: "cmd+shift+x", airdrop: "cmd+i", settings: "cmd+," });
+    useState<OperationKeybindings>({ delete: "cmd+backspace", copy: "cmd+c", cut: "cmd+x", paste: "cmd+v", quick_look: "space", rename: "cmd+r", favorites: "cmd+g", context_menu: "cmd+j", new_folder: "cmd+shift+n", new_file: "cmd+n", history: "cmd+y", copy_path: "cmd+p", grid_mode_toggle: "tab", fuzzy_finder: "cmd+shift+f", inline_search: "cmd+f", open_in_terminal: "cmd+t", actions: "cmd+shift+x", airdrop: "cmd+i", settings: "cmd+,", sort_menu: "cmd+s" });
 
   const {
     clipboard,
@@ -568,6 +575,8 @@ function App() {
     isGridMode,
     gridColumnCount,
     onToggleGridMode: toggleGridMode,
+    onOpenSortMenu: () => setIsSortMenuOpen(true),
+    isSortMenuOpen,
   });
 
   // Focus the column view whenever the popup window is shown via the global shortcut,
@@ -829,6 +838,24 @@ function App() {
         onClose={closeActionsMenu}
         onActionComplete={(msg) => showToast(msg, "success")}
         onActionError={(msg) => showToast(msg, "error")}
+      />
+      {/* Without this, a forgotten override looks like the config being ignored
+          (切り替えたことを忘れると設定が効いていないように見えるため、適用中は常に示す) */}
+      {sortOverride && !isPreviewMode && (
+        <button
+          className="fixed bottom-3 left-3 px-2.5 py-1 rounded-full bg-zinc-800 border border-zinc-600 text-xs text-zinc-300 hover:text-zinc-100 shadow-lg"
+          style={{ zIndex: 30 }}
+          tabIndex={-1}
+          onClick={() => setIsSortMenuOpen(true)}
+        >
+          {sortLabel(sortOverride)}
+        </button>
+      )}
+      <SortMenu
+        isOpen={isSortMenuOpen}
+        current={sortOverride}
+        onSelect={changeSort}
+        onClose={closeSortMenu}
       />
       {toast && (
         // Fixed bottom-center toast, auto-dismissed after 3 seconds
