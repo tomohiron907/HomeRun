@@ -157,7 +157,7 @@ export default function ContextMenu({
     { label: "New Folder", hint: formatBinding(operationBindings.new_folder), action: onNewFolder },
     { label: "New File", hint: formatBinding(operationBindings.new_file), action: onNewFile },
     // Move to Trash is styled separately (red) via the danger flag
-    { label: targetCount > 1 ? `Move ${targetCount} Items to Trash` : "Move to Trash", hint: formatBinding(operationBindings.delete), action: onTrash, danger: true },
+    { label: targetCount > 1 ? `Trash ${targetCount} Items` : "Move to Trash", hint: formatBinding(operationBindings.delete), action: onTrash, danger: true },
   ];
 
   // Separator appears between the last non-destructive item and Move to Trash
