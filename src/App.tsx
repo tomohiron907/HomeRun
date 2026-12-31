@@ -28,6 +28,7 @@ import { useFileOperations } from "./hooks/useFileOperations";
 import { useFuzzyFinder } from "./hooks/useFuzzyFinder";
 import { useInlineSearch } from "./hooks/useInlineSearch";
 import type { FuzzyResult } from "./hooks/useFuzzyFinder";
+import { useMultiSelect } from "./hooks/useMultiSelect";
 import { useFavoritesPopup } from "./hooks/useFavoritesPopup";
 import type { FavoriteItem } from "./hooks/useFavoritesPopup";
 import { useHistoryPopup } from "./hooks/useHistoryPopup";
@@ -55,6 +56,7 @@ interface OperationKeybindings {
   open_in_terminal: string;
   actions: string;
   airdrop: string;
+  toggle_select: string;
   settings: string;
 }
 
@@ -227,7 +229,7 @@ function App() {
 
   const [jumpTargets, setJumpTargets] = useState<Record<string, string>>({});
   const [operationBindings, setOperationBindings] =
-    useState<OperationKeybindings>({ delete: "cmd+backspace", copy: "cmd+c", cut: "cmd+x", paste: "cmd+v", quick_look: "space", rename: "cmd+r", favorites: "cmd+g", context_menu: "cmd+j", new_folder: "cmd+shift+n", new_file: "cmd+n", history: "cmd+y", copy_path: "cmd+p", grid_mode_toggle: "tab", fuzzy_finder: "cmd+shift+f", inline_search: "cmd+f", open_in_terminal: "cmd+t", actions: "cmd+shift+x", airdrop: "cmd+i", settings: "cmd+," });
+    useState<OperationKeybindings>({ delete: "cmd+backspace", copy: "cmd+c", cut: "cmd+x", paste: "cmd+v", quick_look: "space", rename: "cmd+r", favorites: "cmd+g", context_menu: "cmd+j", new_folder: "cmd+shift+n", new_file: "cmd+n", history: "cmd+y", copy_path: "cmd+p", grid_mode_toggle: "tab", fuzzy_finder: "cmd+shift+f", inline_search: "cmd+f", open_in_terminal: "cmd+t", actions: "cmd+shift+x", airdrop: "cmd+i", toggle_select: "v", settings: "cmd+," });
 
   const {
     clipboard,
@@ -429,6 +431,24 @@ function App() {
     [inlineSearch.isOpen, inlineSearch.query, inlineSearch.matchingIndices, entries]
   );
 
+  // A range must not pick up rows the user can't see or click: cut entries are hidden, and
+  // non-matches are dimmed while searching. The list also shows matches first, unlike the grid
+  // (見えない・押せない行を範囲選択に含めない。検索中の一覧はグリッドと違いマッチが先に並ぶ)
+  const selectableOrder = useMemo(
+    () =>
+      (isGridMode ? entries.map((_, i) => i) : inlineSearch.displayIndices).filter((i) => {
+        const path = entries[i]?.path;
+        return path !== undefined && !cutPaths.has(path) && (!matchingPaths || matchingPaths.has(path));
+      }),
+    [isGridMode, entries, inlineSearch.displayIndices, cutPaths, matchingPaths]
+  );
+  const { markedPaths, clearMarks, selectOnly, moveCursor, toggleAt, extendTo } = useMultiSelect(
+    entries,
+    selectedIndex,
+    setSelectedIndex,
+    selectableOrder
+  );
+
   // Named callbacks shared by keybindings and the context menu so the logic lives in one place
   // (キーバインドとコンテキストメニューの両方から呼ばれるため名前付きコールバックに抽出する)
   const handleCopySelected = useCallback(() => {
@@ -485,7 +505,11 @@ function App() {
     selectedIndex,
     entriesCount: entries.length,
     entries,
-    setSelectedIndex,
+    setSelectedIndex: moveCursor,
+    onToggleMark: () => toggleAt(selectedIndex),
+    extendMarks: extendTo,
+    markedCount: markedPaths.size,
+    clearMarks,
     navigate: () => {
       const entry = entries[selectedIndex];
       if (isGridMode) {
@@ -668,7 +692,10 @@ function App() {
             flexClass="flex-[8]"
             entries={entries}
             selectedIndex={selectedIndex}
-            onSelect={setSelectedIndex}
+            onSelect={selectOnly}
+            markedPaths={markedPaths}
+            onToggleMark={toggleAt}
+            onExtendMarks={extendTo}
             onNavigate={(entry) => {
               if (entry.is_dir) navigate(entry.path);
               else openSelected(entry.path);
@@ -702,7 +729,10 @@ function App() {
               flexClass={isPreviewMode ? "flex-[2]" : "flex-[4]"}
               entries={entries}
               selectedIndex={selectedIndex}
-              onSelect={setSelectedIndex}
+              onSelect={selectOnly}
+              markedPaths={markedPaths}
+              onToggleMark={toggleAt}
+              onExtendMarks={extendTo}
               onNavigate={(entry) => {
                 if (entry.is_dir) navigate(entry.path);
                 else openSelected(entry.path);
@@ -894,17 +924,27 @@ function App() {
         onActionComplete={(msg) => showToast(msg, "success")}
         onActionError={(msg) => showToast(msg, "error")}
       />
-      {/* Without this, a forgotten override looks like the config being ignored
-          (切り替えたことを忘れると設定が効いていないように見えるため、適用中は常に示す) */}
-      {sortOverride && !isPreviewMode && (
-        <button
-          className="fixed bottom-3 left-3 px-2.5 py-1 rounded-full bg-zinc-800 border border-zinc-600 text-xs text-zinc-300 hover:text-zinc-100 shadow-lg"
-          style={{ zIndex: 30 }}
-          tabIndex={-1}
-          onClick={() => setIsSortMenuOpen(true)}
-        >
-          {sortLabel(sortOverride)}
-        </button>
+      {!isPreviewMode && (
+        <div className="fixed bottom-3 left-3 flex gap-2" style={{ zIndex: 30 }}>
+          {/* Without this, a forgotten override looks like the config being ignored
+              (切り替えたことを忘れると設定が効いていないように見えるため、適用中は常に示す) */}
+          {sortOverride && (
+            <button
+              className="px-2.5 py-1 rounded-full bg-zinc-800 border border-zinc-600 text-xs text-zinc-300 hover:text-zinc-100 shadow-lg"
+              tabIndex={-1}
+              onClick={() => setIsSortMenuOpen(true)}
+            >
+              {sortLabel(sortOverride)}
+            </button>
+          )}
+          {/* Marked rows can be scrolled out of view, so the count tells what a drag will carry
+              (選択した行は画面外にあることもあるため、ドラッグで運ぶ件数を示す) */}
+          {markedPaths.size > 0 && (
+            <span className="px-2.5 py-1 rounded-full bg-blue-600 text-xs text-white shadow-lg">
+              {markedPaths.size} selected
+            </span>
+          )}
+        </div>
       )}
       <SortMenu
         isOpen={isSortMenuOpen}

@@ -55,10 +55,10 @@ export default function Preview({ entry, className, icons, isPreviewMode }: Prop
         {previewUrl ? (
           entry.extension.toLowerCase() === "svg" ? (
             <div className="flex-1 bg-white flex items-center justify-center min-h-0 p-4">
-              <img src={previewUrl} alt="" aria-hidden onMouseDown={(e) => beginFileDrag(e, entry.path)} className="max-w-full max-h-full object-contain" />
+              <img src={previewUrl} alt="" aria-hidden onMouseDown={(e) => beginFileDrag(e, [entry.path])} className="max-w-full max-h-full object-contain" />
             </div>
           ) : (
-            <img src={previewUrl} alt="" aria-hidden onMouseDown={(e) => beginFileDrag(e, entry.path)} className="flex-1 object-contain p-4 min-h-0" />
+            <img src={previewUrl} alt="" aria-hidden onMouseDown={(e) => beginFileDrag(e, [entry.path])} className="flex-1 object-contain p-4 min-h-0" />
           )
         ) : textContent !== null ? (
           <pre className="flex-1 overflow-auto p-4 text-xs text-zinc-300 font-mono whitespace-pre-wrap break-words min-h-0 select-text cursor-text">
@@ -85,15 +85,15 @@ export default function Preview({ entry, className, icons, isPreviewMode }: Prop
             // (ファイルタイプの汎用アイコンではなく実際のサムネイルを表示する)
             return entry.extension.toLowerCase() === "svg" ? (
               <div className="w-full max-h-64 bg-white rounded flex items-center justify-center">
-                <img src={previewUrl} alt="" aria-hidden onMouseDown={(e) => beginFileDrag(e, entry.path)} className="w-full max-h-64 object-contain rounded" />
+                <img src={previewUrl} alt="" aria-hidden onMouseDown={(e) => beginFileDrag(e, [entry.path])} className="w-full max-h-64 object-contain rounded" />
               </div>
             ) : (
-              <img src={previewUrl} alt="" aria-hidden onMouseDown={(e) => beginFileDrag(e, entry.path)} className="w-full max-h-64 object-contain rounded" />
+              <img src={previewUrl} alt="" aria-hidden onMouseDown={(e) => beginFileDrag(e, [entry.path])} className="w-full max-h-64 object-contain rounded" />
             );
           }
           const url = icons?.get(cacheKeyFor(entry));
           return url ? (
-            <img src={url} alt="" aria-hidden onMouseDown={(e) => beginFileDrag(e, entry.path)} className="w-50 h-50 object-contain" />
+            <img src={url} alt="" aria-hidden onMouseDown={(e) => beginFileDrag(e, [entry.path])} className="w-50 h-50 object-contain" />
           ) : (
             <span className="text-5xl">{entry.is_dir ? FALLBACK_DIR : FALLBACK_FILE}</span>
           );

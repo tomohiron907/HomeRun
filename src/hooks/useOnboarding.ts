@@ -24,6 +24,7 @@ export type OperationKeys = {
   open_in_terminal: string;
   actions: string;
   airdrop: string;
+  toggle_select: string;
   settings: string;
 };
 

@@ -6,12 +6,16 @@ interface KeybindingOptions {
   entriesCount: number;
   entries: { path: string }[];  // Needed to check skip paths by index
   setSelectedIndex: (index: number) => void;
+  extendMarks: (index: number) => void;
+  onToggleMark: () => void;
+  markedCount: number;
+  clearMarks: () => void;
   navigate: () => void;
   goUp: () => void;
   openSelected: () => void;
   jumpTargets: Record<string, string>;
   jumpToDirectory: (path: string) => void;
-  operationBindings: { delete: string; copy: string; cut: string; paste: string; quick_look: string; rename: string; favorites: string; context_menu: string; new_folder: string; new_file: string; history: string; copy_path: string; grid_mode_toggle: string; fuzzy_finder: string; inline_search: string; open_in_terminal: string; actions: string; airdrop: string; settings: string };
+  operationBindings: { delete: string; copy: string; cut: string; paste: string; quick_look: string; rename: string; favorites: string; context_menu: string; new_folder: string; new_file: string; history: string; copy_path: string; grid_mode_toggle: string; fuzzy_finder: string; inline_search: string; open_in_terminal: string; actions: string; airdrop: string; toggle_select: string; settings: string };
   copySelected: () => void;
   cutSelected: () => void;
   deleteSelected: () => void;
@@ -76,6 +80,10 @@ export function useKeybindings({
   entriesCount,
   entries,
   setSelectedIndex,
+  extendMarks,
+  onToggleMark,
+  markedCount,
+  clearMarks,
   navigate,
   goUp,
   openSelected,
@@ -352,6 +360,19 @@ export function useKeybindings({
         return;
       }
 
+      // Checked after every other shortcut so that a config written before this key existed
+      // keeps working if it already uses the same one
+      // (このキーができる前の設定で同じキーを使っていても、そちらが優先されるよう最後に判定する)
+      if (matchesKeybinding(e, operationBindings.toggle_select)) {
+        e.preventDefault();
+        onToggleMark();
+        return;
+      }
+
+      // shiftKey rather than the letter's case, so that Caps Lock doesn't start marking
+      // (Caps Lock中のJ/Kで選択が始まらないよう、大文字かどうかではなくshiftKeyで判定する)
+      const moveCursor = e.shiftKey ? extendMarks : setSelectedIndex;
+
       // Grid mode overrides hjkl for 2D navigation; H/L and arrows retain parent/child movement
       // (グリッドモードはhjklを2Dナビゲーションに変更する。H/Lと矢印キーは親/子移動を維持する)
       if (isGridMode) {
@@ -377,21 +398,23 @@ export function useKeybindings({
             break;
           }
           case "j":
+          case "J":
           case "ArrowDown": {
             // Move down one row; stay within bounds
             // (1行下に移動し、範囲外では止まる)
             e.preventDefault();
             const next = selectedIndex + gridColumnCount;
-            if (next < entriesCount) setSelectedIndex(next);
+            if (next < entriesCount) moveCursor(next);
             break;
           }
           case "k":
+          case "K":
           case "ArrowUp": {
             // Move up one row; stay within bounds
             // (1行上に移動し、範囲外では止まる)
             e.preventDefault();
             const prev = selectedIndex - gridColumnCount;
-            if (prev >= 0) setSelectedIndex(prev);
+            if (prev >= 0) moveCursor(prev);
             break;
           }
           case "g":
@@ -428,7 +451,9 @@ export function useKeybindings({
         // (グリッドモード中のEscapeは通常モードと同じカスケードで動作する。グリッドトグルはTabのみ)
         if (e.key === "Escape") {
           e.preventDefault();
-          if (clipboardCount > 0) {
+          if (markedCount > 0) {
+            clearMarks();
+          } else if (clipboardCount > 0) {
             clearClipboard();
           } else {
             invoke("hide_window");
@@ -460,14 +485,14 @@ export function useKeybindings({
             const pos = inlineSearchDisplayIndices.indexOf(selectedIndex);
             const nextPos = pos === -1 ? 0 : pos + 1;
             if (nextPos < inlineSearchDisplayIndices.length) {
-              setSelectedIndex(inlineSearchDisplayIndices[nextPos]);
+              moveCursor(inlineSearchDisplayIndices[nextPos]);
             }
           } else {
             // Skip hidden (cut) entries when moving down
             // (下移動時にカット済み非表示エントリをスキップする)
             let next = selectedIndex + 1;
             while (next < entriesCount && skipPaths?.has(entries[next]?.path)) next++;
-            if (next < entriesCount) setSelectedIndex(next);
+            if (next < entriesCount) moveCursor(next);
           }
           break;
         }
@@ -481,14 +506,14 @@ export function useKeybindings({
             const pos = inlineSearchDisplayIndices.indexOf(selectedIndex);
             const prevPos = pos === -1 ? inlineSearchDisplayIndices.length - 1 : pos - 1;
             if (prevPos >= 0) {
-              setSelectedIndex(inlineSearchDisplayIndices[prevPos]);
+              moveCursor(inlineSearchDisplayIndices[prevPos]);
             }
           } else {
             // Skip hidden (cut) entries when moving up
             // (上移動時にカット済み非表示エントリをスキップする)
             let prev = selectedIndex - 1;
             while (prev >= 0 && skipPaths?.has(entries[prev]?.path)) prev--;
-            if (prev >= 0) setSelectedIndex(prev);
+            if (prev >= 0) moveCursor(prev);
           }
           break;
         }
@@ -517,6 +542,8 @@ export function useKeybindings({
           e.preventDefault();
           if (isPreviewMode) {
             onTogglePreviewMode();
+          } else if (markedCount > 0) {
+            clearMarks();
           } else if (clipboardCount > 0) {
             clearClipboard();
           } else {
@@ -533,6 +560,10 @@ export function useKeybindings({
     entriesCount,
     entries,
     setSelectedIndex,
+    extendMarks,
+    onToggleMark,
+    markedCount,
+    clearMarks,
     navigate,
     goUp,
     openSelected,

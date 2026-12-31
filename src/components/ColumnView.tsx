@@ -4,6 +4,7 @@ import type { FileEntry } from "../types";
 import type { StagingAction } from "../hooks/useFileOperations";
 import { cacheKeyFor } from "../hooks/useFileIcons";
 import { getFolderColor } from "../utils/folderColor";
+import { BARE_CURSOR_BG, MARKED_BG } from "../utils/selectionStyle";
 import { beginFileDrag } from "../utils/fileDrag";
 
 const FALLBACK_DIR = "󰉋";
@@ -19,6 +20,9 @@ interface Props {
   selectedIndex: number;
   onSelect: (index: number) => void;
   onNavigate: (entry: FileEntry) => void;
+  markedPaths?: ReadonlySet<string>;  // Entries picked together with Cmd/Shift, besides the cursor
+  onToggleMark?: (index: number) => void;
+  onExtendMarks?: (index: number) => void;
   isLoading: boolean;
   flexClass?: string;  // Overrides the flex sizing of the root div; defaults to "flex-1"
   isActive?: boolean;  // When false, highlights use zinc instead of blue to show the column is not focused
@@ -50,6 +54,9 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
   selectedIndex,
   onSelect,
   onNavigate,
+  markedPaths,
+  onToggleMark,
+  onExtendMarks,
   isLoading,
   flexClass,
   isActive,
@@ -155,14 +162,28 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
   }, [entries, matchingPaths, sortMatchesFirst]);
 
   const handleMouseDown = useCallback((e: React.MouseEvent, entry: FileEntry, index: number) => {
-    beginFileDrag(e, entry.path, {
+    // Grabbing one of the marked entries carries all of them; grabbing any other carries just
+    // that one, as Finder does (選択中の項目をつかめば全部、それ以外なら単体を運ぶ。Finderと同じ)
+    const paths = markedPaths?.has(entry.path)
+      ? entries.filter((it) => markedPaths.has(it.path)).map((it) => it.path)
+      : [entry.path];
+    beginFileDrag(e, paths, {
       onStart: () => {
         setDraggingIndex(index);
         setHoveredIndex(null);
       },
       onEnd: () => setDraggingIndex(null),
     });
-  }, []);
+  }, [entries, markedPaths]);
+
+  // Checked before navigation so that a modified click can pick folders without entering them
+  // (修飾キー付きクリックでは、フォルダに入らずに選択できるようにする)
+  const handleClick = (e: React.MouseEvent, entry: FileEntry, index: number) => {
+    if (e.metaKey && onToggleMark) onToggleMark(index);
+    else if (e.shiftKey && onExtendMarks) onExtendMarks(index);
+    else if (entry.is_dir) onNavigate(entry);
+    else onSelect(index);
+  };
 
   // Reverse lookup of displayIndices so the cursor's entry index maps back to a virtual row
   // (displayIndicesの逆引き。カーソルのエントリindexから仮想行の位置を求める)
@@ -192,6 +213,9 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
     if (pos == null) return;
     rowVirtualizer.scrollToIndex(pos, { align: dirChanged ? "center" : "auto" });
   }, [selectedIndex, entries, virtualPosOf]);
+
+  const hasMarks = (markedPaths?.size ?? 0) > 0;
+  const isDraggingMarks = draggingIndex !== null && (markedPaths?.has(entries[draggingIndex]?.path) ?? false);
 
   if (isLoading) {
     return (
@@ -224,6 +248,10 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
         // the phantom row itself takes the cursor role visually
         // (ファントム行が直下に表示中は実エントリのハイライトを消し、ファントム行がカーソルを担う)
         const isSelected = origIdx === selectedIndex && !newItemType;
+        const isMarked = markedPaths?.has(entry.path) ?? false;
+        // The cursor can rest on an entry just removed from the marks; solid blue there would
+        // make it look like it is still picked (選択から外した項目が、まだ選ばれているように見えるのを防ぐ)
+        const isBareCursor = isSelected && hasMarks && !isMarked;
         // Inactive columns use zinc highlight so the active column's blue stands out clearly
         const selectedBg = isActive !== false
           ? "bg-blue-600/80 text-white"
@@ -260,15 +288,19 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
             <div
               data-entry-index={origIdx}
               onMouseDown={(e) => handleMouseDown(e, entry, origIdx)}
-              className={`flex items-center px-3 gap-2 text-sm cursor-pointer ${draggingIndex === origIdx ? "opacity-40" : ""} ${isSelected
+              className={`flex items-center px-3 gap-2 text-sm cursor-pointer ${draggingIndex === origIdx || (isMarked && isDraggingMarks) ? "opacity-40" : ""} ${isBareCursor
+                ? BARE_CURSOR_BG
+                : isSelected
                 ? selectedBg
+                : isMarked
+                ? MARKED_BG
                 : `text-zinc-300 ${hoveredIndex === origIdx && draggingIndex === null ? "bg-zinc-700/30" : ""}`
                 } ${animClass} ${isCutHidden ? "" : "py-1"} ${isDimmed ? "opacity-30 pointer-events-none" : ""}`}
               style={isCutHidden ? { height: 0, opacity: 0, padding: 0, overflow: "hidden", transition: "height 0.3s, opacity 0.3s, padding 0.3s" } : undefined}
               onMouseEnter={() => setHoveredIndex(origIdx)}
               onMouseLeave={() => setHoveredIndex(null)}
-              onClick={() => entry.is_dir ? onNavigate(entry) : onSelect(origIdx)}
-              onDoubleClick={() => { if (!entry.is_dir) onNavigate(entry); }}
+              onClick={(e) => handleClick(e, entry, origIdx)}
+              onDoubleClick={(e) => { if (!entry.is_dir && !e.metaKey && !e.shiftKey) onNavigate(entry); }}
               onContextMenu={(e) => {
                 e.preventDefault();
                 // Select the right-clicked item so context actions target the correct entry
