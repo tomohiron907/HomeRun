@@ -5,6 +5,7 @@ import type { StagingAction } from "../hooks/useFileOperations";
 import { cacheKeyFor } from "../hooks/useFileIcons";
 import { useBatchFilePreview } from "../hooks/useFilePreview";
 import { getFolderColor } from "../utils/folderColor";
+import { BARE_CURSOR_BG, MARKED_BG } from "../utils/selectionStyle";
 import { beginFileDrag } from "../utils/fileDrag";
 
 const FALLBACK_DIR = "󰉋";
@@ -27,6 +28,9 @@ interface Props {
   selectedIndex: number;
   onSelect: (index: number) => void;
   onNavigate: (entry: FileEntry) => void;
+  markedPaths?: ReadonlySet<string>;  // Entries picked together with Cmd/Shift, besides the cursor
+  onToggleMark?: (index: number) => void;
+  onExtendMarks?: (index: number) => void;
   isLoading: boolean;
   flexClass?: string;
   icons?: Map<string, string>;
@@ -52,6 +56,9 @@ const GridView = forwardRef<HTMLDivElement, Props>(function GridView({
   selectedIndex,
   onSelect,
   onNavigate,
+  markedPaths,
+  onToggleMark,
+  onExtendMarks,
   isLoading,
   flexClass,
   icons,
@@ -227,14 +234,31 @@ const GridView = forwardRef<HTMLDivElement, Props>(function GridView({
   const thumbnails = useBatchFilePreview(visibleEntries, 160);
 
   const handleMouseDown = useCallback((e: React.MouseEvent, entry: FileEntry, index: number) => {
-    beginFileDrag(e, entry.path, {
+    // Grabbing one of the marked entries carries all of them; grabbing any other carries just
+    // that one, as Finder does (選択中の項目をつかめば全部、それ以外なら単体を運ぶ。Finderと同じ)
+    const paths = markedPaths?.has(entry.path)
+      ? entries.filter((it) => markedPaths.has(it.path)).map((it) => it.path)
+      : [entry.path];
+    beginFileDrag(e, paths, {
       onStart: () => {
         setDraggingIndex(index);
         setHoveredIndex(null);
       },
       onEnd: () => setDraggingIndex(null),
     });
-  }, []);
+  }, [entries, markedPaths]);
+
+  // Checked before navigation so that a modified click can pick folders without entering them
+  // (修飾キー付きクリックでは、フォルダに入らずに選択できるようにする)
+  const handleClick = (e: React.MouseEvent, entry: FileEntry, index: number) => {
+    if (e.metaKey && onToggleMark) onToggleMark(index);
+    else if (e.shiftKey && onExtendMarks) onExtendMarks(index);
+    else if (entry.is_dir) onNavigate(entry);
+    else onSelect(index);
+  };
+
+  const hasMarks = (markedPaths?.size ?? 0) > 0;
+  const isDraggingMarks = draggingIndex !== null && (markedPaths?.has(entries[draggingIndex]?.path) ?? false);
 
   if (isLoading) {
     return (
@@ -303,6 +327,10 @@ const GridView = forwardRef<HTMLDivElement, Props>(function GridView({
         }
         const { entry, index } = cell;
         const isSelected = index === selectedIndex && !newItemType;
+        const isMarked = markedPaths?.has(entry.path) ?? false;
+        // The cursor can rest on an entry just removed from the marks; solid blue there would
+        // make it look like it is still picked (選択から外した項目が、まだ選ばれているように見えるのを防ぐ)
+        const isBareCursor = isSelected && hasMarks && !isMarked;
         const isCut = cutPaths?.has(entry.path) ?? false;
         // Dim non-matching items during inline search so matches stand out relatively
         // (インライン検索中、非マッチアイテムをdimして相対的にマッチを目立たせる)
@@ -327,16 +355,16 @@ const GridView = forwardRef<HTMLDivElement, Props>(function GridView({
               onMouseDown={(e) => handleMouseDown(e, entry, index)}
               onMouseEnter={() => setHoveredIndex(index)}
               onMouseLeave={() => setHoveredIndex(null)}
-              onClick={() => entry.is_dir ? onNavigate(entry) : onSelect(index)}
-              onDoubleClick={() => { if (!entry.is_dir) onNavigate(entry); }}
+              onClick={(e) => handleClick(e, entry, index)}
+              onDoubleClick={(e) => { if (!entry.is_dir && !e.metaKey && !e.shiftKey) onNavigate(entry); }}
               onContextMenu={(e) => {
                 e.preventDefault();
                 onSelect(index);
                 onItemContextMenu?.(entry, e.clientX, e.clientY);
               }}
               className={`flex flex-col items-center gap-1 p-2 rounded-lg cursor-pointer
-                ${draggingIndex === index ? "opacity-40" : ""}
-                ${isSelected ? "bg-blue-600/80 text-white" : hoveredIndex === index && draggingIndex === null ? "bg-zinc-700/30" : ""}
+                ${draggingIndex === index || (isMarked && isDraggingMarks) ? "opacity-40" : ""}
+                ${isBareCursor ? BARE_CURSOR_BG : isSelected ? "bg-blue-600/80 text-white" : isMarked ? MARKED_BG : hoveredIndex === index && draggingIndex === null ? "bg-zinc-700/30" : ""}
                 ${isCut ? "opacity-30" : ""}
                 ${isDimmed ? "opacity-30 pointer-events-none" : ""}
                 ${animClass}`}

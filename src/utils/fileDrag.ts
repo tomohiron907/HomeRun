@@ -6,13 +6,13 @@ import { startDrag } from "@crabnebula/tauri-plugin-drag";
 // (mousedownがドラッグに切り替わるまでの最小移動距離)
 const DRAG_THRESHOLD = 5;
 
-/// Turns a mousedown into a native drag of the real file once the pointer moves far enough,
+/// Turns a mousedown into a native drag of the real files once the pointer moves far enough,
 /// so simple clicks still work. Every draggable surface goes through here: an element left to
 /// the WebView's own drag would hand the drop target its data URL instead of the file.
 /// (WebView標準のドラッグに任せるとファイルではなくdata URLが渡るため、ドラッグ可能な要素は全てここを通す)
 export function beginFileDrag(
   e: React.MouseEvent,
-  path: string,
+  paths: string[],
   callbacks: { onStart?: () => void; onEnd?: () => void } = {},
 ) {
   // Only left button triggers drag (左ボタンのみドラッグ対象)
@@ -51,13 +51,13 @@ export function beginFileDrag(
 
     dragging = true;
     callbacks.onStart?.();
-    invoke<string>("get_drag_icon_path", { path })
+    invoke<string>("get_drag_icon_path", { path: paths[0] })
       .then((iconPath) => {
         // The icon is rendered asynchronously, so a quick flick may already be over; starting
         // now would drop the file wherever the pointer happens to be
         // (アイコン生成中にボタンが離されていたら、意図しない場所へ落とさないよう開始しない)
         if (released) return;
-        return startDrag({ item: [path], icon: iconPath });
+        return startDrag({ item: paths, icon: iconPath });
       })
       .catch((err) => console.error("Drag failed:", err))
       .finally(() => {

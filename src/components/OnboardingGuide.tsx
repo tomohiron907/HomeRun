@@ -144,9 +144,10 @@ export function OnboardingGuide({ keys, isOpen, onClose }: Props) {
               <Row keys={["L", "/", "→"]} label="Enter folder, or open file" />
               <Row keys={["J", "/", "↓"]} label="Move down" />
               <Row keys={["K", "/", "↑"]} label="Move up" />
+              <Row keys={["⇧J", "⇧K"]} label="Select several to drag" />
               <Row keys={["↩"]} label="Open in the default app" />
               <Row keys={["⇧↩"]} label="Open with another app…" />
-              <Row keys={["Esc"]} label="Clear clipboard, or hide the window" />
+              <Row keys={["Esc"]} label="Clear selection or clipboard, or hide" />
             </Section>
 
             {keys.jumps.length > 0 && (

@@ -49,6 +49,7 @@ npm run tauri build -- --bundles app
 | `cmd+space` | HomeRunの表示・非表示 |
 | `h` / `l` | 親フォルダへ / フォルダに入る・ファイルを開く |
 | `j` / `k` | 下へ / 上へ |
+| `shift+j` / `shift+k` | まとめてドラッグするファイルを複数選択(`cmd`/`shift`+クリックでも可) |
 | `enter` | 既定のアプリで開く |
 | `g` のあとにキー | `[jumps]` のディレクトリへジャンプ |
 | `cmd+f` | 現在のフォルダを絞り込み |
