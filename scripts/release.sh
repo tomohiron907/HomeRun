@@ -16,7 +16,11 @@ DL_BASE="https://homerun-dl.crosslayer.co.jp"
 VERSION=$(python3 -c "import json;print(json.load(open('src-tauri/tauri.conf.json'))['version'])")
 echo "Building HomeRun v${VERSION}..."
 
-npm run tauri build -- --target universal-apple-darwin
+# The signing identity and updater artifacts live in an overlay because both need the
+# maintainer's private keys; in the base config they would break everyone else's build
+# (署名IDとアップデータ成果物はメンテナの秘密鍵が必要。基本設定に置くと他の人の
+#  ビルドが失敗するため、リリース時だけ重ねる)
+npm run tauri build -- --target universal-apple-darwin --config src-tauri/tauri.release.conf.json
 
 BUNDLE=src-tauri/target/universal-apple-darwin/release/bundle
 APP="${BUNDLE}/macos/HomeRun.app"

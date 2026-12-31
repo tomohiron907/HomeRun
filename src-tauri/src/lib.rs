@@ -4,7 +4,6 @@ mod config;
 mod frecency;
 mod fs_ops;
 mod fs_watcher;
-mod license;
 mod macos_apps;
 mod macos_icon;
 mod macos_preview;
@@ -157,7 +156,6 @@ pub fn run() {
                 MenuItem::with_id(app, "settings", "Settings…", true, None::<&str>)?;
             let guide_item =
                 MenuItem::with_id(app, "guide", "Keyboard Guide…", true, None::<&str>)?;
-            let license_item = MenuItem::with_id(app, "license", "License…", true, None::<&str>)?;
             let update_item = MenuItem::with_id(
                 app,
                 "check-updates",
@@ -175,7 +173,6 @@ pub fn run() {
                     &version_separator,
                     &settings_item,
                     &guide_item,
-                    &license_item,
                     &update_item,
                     &separator,
                     &quit_item,
@@ -213,29 +210,20 @@ pub fn run() {
                             }
                         });
                     } else if event.id == "guide" {
-                        // Same reason as "license" below: the guide is drawn inside the window,
-                        // which is hidden on blur in release builds
-                        // (下のlicenseと同理由。ガイドはウィンドウ内に描画されるため先に表示する)
+                        // The guide is drawn inside the window, which is hidden on blur in
+                        // release builds, so it has to be brought back first
+                        // (ガイドはウィンドウ内に描画され、リリースビルドではフォーカス喪失で
+                        //  非表示になるため、先にウィンドウを出す)
                         if let Some(win) = app.get_webview_window("main") {
                             win.center().ok();
                             win.show().ok();
                             win.set_focus().ok();
                             win.emit("show-onboarding", ()).ok();
                         }
-                    } else if event.id == "license" {
-                        // The window is hidden on blur in release builds, so it has to be
-                        // brought back before the panel can be seen
-                        // (リリースビルドではフォーカス喪失で非表示になるため、先にウィンドウを出す)
-                        if let Some(win) = app.get_webview_window("main") {
-                            win.center().ok();
-                            win.show().ok();
-                            win.set_focus().ok();
-                            win.emit("show-license-panel", ()).ok();
-                        }
                     } else if event.id == "check-updates" {
-                        // Same reason as "license": a manual check reports its result in the
+                        // Same reason as "guide": a manual check reports its result in the
                         // window, which is hidden on blur in release builds
-                        // (licenseと同理由。手動チェックの結果はウィンドウ内に出るため先に表示する)
+                        // (guideと同理由。手動チェックの結果はウィンドウ内に出るため先に表示する)
                         if let Some(win) = app.get_webview_window("main") {
                             win.center().ok();
                             win.show().ok();
@@ -286,11 +274,6 @@ pub fn run() {
             commands::set_watch_dir,
             commands::get_onboarding,
             commands::mark_onboarding_seen,
-            license::license_status,
-            license::activate_license,
-            license::revalidate_license,
-            license::deactivate_license,
-            license::open_purchase_page,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
