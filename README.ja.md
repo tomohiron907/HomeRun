@@ -32,7 +32,7 @@ Xcode Command Line Tools(`xcode-select --install`)、[Rust](https://rustup.rs)�
 git clone https://github.com/tomohiron907/HomeRun.git
 cd HomeRun
 npm ci
-npm run tauri build
+npm run tauri build -- --bundles app
 ```
 
 アプリは `src-tauri/target/release/bundle/macos/HomeRun.app` にできます。手元でのビルドはアドホック署名になるため、Apple Developerアカウントは不要です。

@@ -32,7 +32,7 @@ You need the Xcode Command Line Tools (`xcode-select --install`), [Rust](https:/
 git clone https://github.com/tomohiron907/HomeRun.git
 cd HomeRun
 npm ci
-npm run tauri build
+npm run tauri build -- --bundles app
 ```
 
 The app is written to `src-tauri/target/release/bundle/macos/HomeRun.app`. A local build is ad-hoc signed, so no Apple Developer account is needed.
