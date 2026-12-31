@@ -11,7 +11,7 @@ interface KeybindingOptions {
   openSelected: () => void;
   jumpTargets: Record<string, string>;
   jumpToDirectory: (path: string) => void;
-  operationBindings: { delete: string; copy: string; cut: string; paste: string; quick_look: string; rename: string; favorites: string; context_menu: string; new_folder: string; new_file: string; history: string; copy_path: string; grid_mode_toggle: string; fuzzy_finder: string; inline_search: string; open_in_terminal: string; actions: string; airdrop: string; settings: string; sort_menu: string };
+  operationBindings: { delete: string; copy: string; cut: string; paste: string; quick_look: string; rename: string; favorites: string; context_menu: string; new_folder: string; new_file: string; history: string; copy_path: string; grid_mode_toggle: string; fuzzy_finder: string; inline_search: string; open_in_terminal: string; actions: string; airdrop: string; settings: string };
   copySelected: () => void;
   cutSelected: () => void;
   deleteSelected: () => void;
@@ -49,8 +49,6 @@ interface KeybindingOptions {
   isGridMode: boolean;
   gridColumnCount: number;
   onToggleGridMode: () => void;
-  onOpenSortMenu: () => void;
-  isSortMenuOpen: boolean;
 }
 
 // Parse a keybinding string like "cmd+j" or "ctrl+shift+k" into its modifiers and key.
@@ -121,8 +119,6 @@ export function useKeybindings({
   isGridMode,
   gridColumnCount,
   onToggleGridMode,
-  onOpenSortMenu,
-  isSortMenuOpen,
 }: KeybindingOptions) {
   // Track g-prefix state with a ref to avoid re-renders and stale closure issues
   // (useRefで管理することで再レンダリングなしかつ古いクロージャ問題を回避する)
@@ -170,10 +166,6 @@ export function useKeybindings({
       // All navigation is disabled while the Actions menu is open (its own handler takes over)
       // (Actionsメニューが開いている間は自身のハンドラに委ねてここでは何もしない)
       if (isActionsMenuOpen) return;
-
-      // All navigation is disabled while the sort menu is open (its own handler takes over)
-      // (並べ替えメニューが開いている間は自身のハンドラに委ねてここでは何もしない)
-      if (isSortMenuOpen) return;
 
       // Config-driven shortcut to open inline search (filter within the current directory)
       // (設定可能なキーでカレントディレクトリのインライン検索を開く)
@@ -283,15 +275,6 @@ export function useKeybindings({
       if (!isPreviewMode && matchesKeybinding(e, operationBindings.grid_mode_toggle)) {
         e.preventDefault();
         onToggleGridMode();
-        return;
-      }
-
-      // Sorting moves the cursor, which would swap the file being previewed, so the menu
-      // is unavailable in preview mode
-      // (並べ替えるとカーソルが動きプレビュー中のファイルが変わるため、プレビューモードでは開かない)
-      if (!isPreviewMode && matchesKeybinding(e, operationBindings.sort_menu)) {
-        e.preventDefault();
-        onOpenSortMenu();
         return;
       }
 
@@ -585,7 +568,5 @@ export function useKeybindings({
     isGridMode,
     gridColumnCount,
     onToggleGridMode,
-    onOpenSortMenu,
-    isSortMenuOpen,
   ]);
 }

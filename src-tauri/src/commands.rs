@@ -37,7 +37,6 @@ pub struct OperationKeybindingsDto {
     pub actions: String,
     pub airdrop: String,
     pub settings: String,
-    pub sort_menu: String,
 }
 
 // Both get_operation_keybindings and the guide need the same conversion, so it lives
@@ -65,7 +64,6 @@ impl From<crate::config::OperationKeybindings> for OperationKeybindingsDto {
             actions: kb.actions,
             airdrop: kb.airdrop,
             settings: kb.settings,
-            sort_menu: kb.sort_menu,
         }
     }
 }

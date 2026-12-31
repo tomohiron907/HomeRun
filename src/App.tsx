@@ -54,7 +54,6 @@ interface OperationKeybindings {
   actions: string;
   airdrop: string;
   settings: string;
-  sort_menu: string;
 }
 
 function App() {
@@ -207,7 +206,7 @@ function App() {
 
   const [jumpTargets, setJumpTargets] = useState<Record<string, string>>({});
   const [operationBindings, setOperationBindings] =
-    useState<OperationKeybindings>({ delete: "cmd+backspace", copy: "cmd+c", cut: "cmd+x", paste: "cmd+v", quick_look: "space", rename: "cmd+r", favorites: "cmd+g", context_menu: "cmd+j", new_folder: "cmd+shift+n", new_file: "cmd+n", history: "cmd+y", copy_path: "cmd+p", grid_mode_toggle: "tab", fuzzy_finder: "cmd+shift+f", inline_search: "cmd+f", open_in_terminal: "cmd+t", actions: "cmd+shift+x", airdrop: "cmd+i", settings: "cmd+,", sort_menu: "cmd+s" });
+    useState<OperationKeybindings>({ delete: "cmd+backspace", copy: "cmd+c", cut: "cmd+x", paste: "cmd+v", quick_look: "space", rename: "cmd+r", favorites: "cmd+g", context_menu: "cmd+j", new_folder: "cmd+shift+n", new_file: "cmd+n", history: "cmd+y", copy_path: "cmd+p", grid_mode_toggle: "tab", fuzzy_finder: "cmd+shift+f", inline_search: "cmd+f", open_in_terminal: "cmd+t", actions: "cmd+shift+x", airdrop: "cmd+i", settings: "cmd+," });
 
   const {
     clipboard,
@@ -544,7 +543,7 @@ function App() {
     skipPaths: cutPaths,
     onOpenFuzzyFinder: fuzzyFinder.open,
     isFuzzyFinderOpen: fuzzyFinder.isOpen,
-    isBlockingModalOpen: updater.isModalOpen || onboarding.isOpen,
+    isBlockingModalOpen: updater.isModalOpen || onboarding.isOpen || isSortMenuOpen,
     onOpenInlineSearch: inlineSearch.open,
     isInlineSearchOpen: inlineSearch.isOpen,
     isInlineSearchConfirmed: inlineSearch.isConfirmed,
@@ -575,8 +574,6 @@ function App() {
     isGridMode,
     gridColumnCount,
     onToggleGridMode: toggleGridMode,
-    onOpenSortMenu: () => setIsSortMenuOpen(true),
-    isSortMenuOpen,
   });
 
   // Focus the column view whenever the popup window is shown via the global shortcut,

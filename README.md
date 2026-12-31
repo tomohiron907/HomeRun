@@ -54,7 +54,6 @@ The app is written to `src-tauri/target/release/bundle/macos/HomeRun.app`. A loc
 | `cmd+shift+f` | Fuzzy finder |
 | `space` | Preview |
 | `tab` | Grid view |
-| `cmd+s` | Change the sort order of the current folder |
 | `cmd+j` | Context menu |
 | `cmd+shift+x` | Actions menu |
 | `cmd+,` | Open the config file |

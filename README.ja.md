@@ -54,7 +54,6 @@ npm run tauri build -- --bundles app
 | `cmd+shift+f` | あいまい検索 |
 | `space` | プレビュー |
 | `tab` | グリッド表示 |
-| `cmd+s` | 現在のフォルダの並べ替え |
 | `cmd+j` | コンテキストメニュー |
 | `cmd+shift+x` | アクションメニュー |
 | `cmd+,` | 設定ファイルを開く |

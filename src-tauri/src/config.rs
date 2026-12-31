@@ -50,7 +50,6 @@ pub struct OperationKeybindings {
     pub actions: String,
     pub airdrop: String,
     pub settings: String,
-    pub sort_menu: String,
 }
 
 impl Default for OperationKeybindings {
@@ -75,7 +74,6 @@ impl Default for OperationKeybindings {
             actions: "cmd+shift+x".to_string(),
             airdrop: "cmd+i".to_string(),
             settings: "cmd+,".to_string(),
-            sort_menu: "cmd+s".to_string(),
         }
     }
 }
@@ -233,7 +231,6 @@ struct RawKeybindingsConfig {
     actions: Option<String>,
     airdrop: Option<String>,
     settings: Option<String>,
-    sort_menu: Option<String>,
 }
 
 // ── AppConfig (public) ────────────────────────────────────────────────────────
@@ -372,7 +369,6 @@ fn build_app_config(raw: RawAppConfig) -> AppConfig {
         actions: raw.keybindings.actions.unwrap_or(defaults_kb.actions),
         airdrop: raw.keybindings.airdrop.unwrap_or(defaults_kb.airdrop),
         settings: raw.keybindings.settings.unwrap_or(defaults_kb.settings),
-        sort_menu: raw.keybindings.sort_menu.unwrap_or(defaults_kb.sort_menu),
     };
 
     let fuzzy_finder = resolve_fuzzy_finder_config(raw.fuzzy_finder);

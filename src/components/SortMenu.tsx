@@ -73,8 +73,8 @@ export default function SortMenu({ isOpen, position, current, onSelect, onClose 
 
     function handleKeyDown(e: KeyboardEvent) {
       e.stopPropagation();
-      // The "s" of a held Cmd+S would otherwise pick Size
-      // (Cmd+Sを長押ししたときの"s"でSizeが選ばれないよう、修飾キー付きは無視する)
+      // Shortcuts such as Cmd+C must not count as the single-key choices below
+      // (Cmd+Cなどのショートカットを、下の1キー選択と取り違えないようにする)
       if (e.metaKey || e.ctrlKey || e.altKey) {
         e.preventDefault();
         return;
@@ -100,9 +100,7 @@ export default function SortMenu({ isOpen, position, current, onSelect, onClose 
           setSelectedIndex((i) => Math.min(CHOICES.length - 1, i + 1));
           return;
       }
-      // Repeats are ignored so that a remap to bare "s" doesn't pick Size while held
-      // (単独の"s"に割り当てて長押ししてもSizeが選ばれないよう、リピートは無視する)
-      const choice = e.repeat ? undefined : CHOICES.find((c) => c.key === e.key.toLowerCase());
+      const choice = CHOICES.find((c) => c.key === e.key.toLowerCase());
       if (choice) {
         e.preventDefault();
         onSelect(resolveChoice(choice, current));
