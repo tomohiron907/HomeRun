@@ -5,15 +5,10 @@ import type { StagingAction } from "../hooks/useFileOperations";
 import { cacheKeyFor } from "../hooks/useFileIcons";
 import { useBatchFilePreview } from "../hooks/useFilePreview";
 import { getFolderColor } from "../utils/folderColor";
-import { startDrag } from "@crabnebula/tauri-plugin-drag";
-import { invoke } from "@tauri-apps/api/core";
+import { beginFileDrag } from "../utils/fileDrag";
 
 const FALLBACK_DIR = "󰉋";
 const FALLBACK_FILE = "󰈙";
-
-// Minimum mouse movement in pixels before a mousedown becomes a drag
-// (クリックとドラッグを区別するための最小移動ピクセル数)
-const DRAG_THRESHOLD = 5;
 
 // Initial row height guess for the virtualizer: 96px thumbnail + 2-line label + p-2 + gap-2.
 // Rows that deviate are corrected by measureElement.
@@ -232,35 +227,13 @@ const GridView = forwardRef<HTMLDivElement, Props>(function GridView({
   const thumbnails = useBatchFilePreview(visibleEntries, 160);
 
   const handleMouseDown = useCallback((e: React.MouseEvent, entry: FileEntry, index: number) => {
-    if (e.button !== 0) return;
-
-    const startX = e.clientX;
-    const startY = e.clientY;
-    let dragStarted = false;
-
-    const onMouseMove = (moveEvent: MouseEvent) => {
-      if (dragStarted) return;
-      const dx = moveEvent.clientX - startX;
-      const dy = moveEvent.clientY - startY;
-      if (Math.abs(dx) > DRAG_THRESHOLD || Math.abs(dy) > DRAG_THRESHOLD) {
-        dragStarted = true;
-        cleanup();
+    beginFileDrag(e, entry.path, {
+      onStart: () => {
         setDraggingIndex(index);
         setHoveredIndex(null);
-        invoke<string>("get_drag_icon_path", { path: entry.path })
-          .then((iconPath) => startDrag({ item: [entry.path], icon: iconPath }))
-          .catch((err) => console.error("Drag failed:", err))
-          .finally(() => setDraggingIndex(null));
-      }
-    };
-
-    const onMouseUp = () => cleanup();
-    const cleanup = () => {
-      document.removeEventListener("mousemove", onMouseMove);
-      document.removeEventListener("mouseup", onMouseUp);
-    };
-    document.addEventListener("mousemove", onMouseMove);
-    document.addEventListener("mouseup", onMouseUp);
+      },
+      onEnd: () => setDraggingIndex(null),
+    });
   }, []);
 
   if (isLoading) {

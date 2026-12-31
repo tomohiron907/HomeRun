@@ -14,6 +14,13 @@ body {
   border-radius: 12px;
 }
 
+/* WebKit drags any <img> on its own, handing the drop target the thumbnail's data URL
+   (which lands as a long text) instead of the file. File drags go through utils/fileDrag.ts
+   (WebKitは<img>を独自にドラッグし、ファイルではなくサムネイルのdata URL(長い文字列)を渡してしまうため止める) */
+img {
+  -webkit-user-drag: none;
+}
+
 /* Match scrollbar to the app's dark/transparent theme instead of using the OS default white track (OSデフォルトの白いトラックを避け、アプリのダーク透過テーマに合わせる) */
 ::-webkit-scrollbar {
   width: 6px;
