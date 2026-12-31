@@ -4,15 +4,10 @@ import type { FileEntry } from "../types";
 import type { StagingAction } from "../hooks/useFileOperations";
 import { cacheKeyFor } from "../hooks/useFileIcons";
 import { getFolderColor } from "../utils/folderColor";
-import { startDrag } from "@crabnebula/tauri-plugin-drag";
-import { invoke } from "@tauri-apps/api/core";
+import { beginFileDrag } from "../utils/fileDrag";
 
 const FALLBACK_DIR = "󰉋";
 const FALLBACK_FILE = "󰈙";
-
-// Minimum mouse movement in pixels before a mousedown becomes a drag
-// (クリックとドラッグを区別するための最小移動ピクセル数)
-const DRAG_THRESHOLD = 5;
 
 // Initial row height guess for the virtualizer: text-sm (20px) + py-1 (4+4).
 // Rows that deviate (rename errors, collapsed cut rows) are corrected by measureElement.
@@ -159,47 +154,14 @@ const ColumnView = forwardRef<HTMLDivElement, Props>(function ColumnView({
     return [...matching, ...nonMatching];
   }, [entries, matchingPaths, sortMatchesFirst]);
 
-  // Use mousedown + mousemove to detect drag intent, distinguishing from simple clicks
-  // (mousedown + mousemoveでドラッグ意図を検出し、単純クリックと区別する)
   const handleMouseDown = useCallback((e: React.MouseEvent, entry: FileEntry, index: number) => {
-    // Only left button triggers drag (左ボタンのみドラッグ対象)
-    if (e.button !== 0) return;
-
-    const startX = e.clientX;
-    const startY = e.clientY;
-    let dragStarted = false;
-
-    const onMouseMove = (moveEvent: MouseEvent) => {
-      if (dragStarted) return;
-      const dx = moveEvent.clientX - startX;
-      const dy = moveEvent.clientY - startY;
-
-      if (Math.abs(dx) > DRAG_THRESHOLD || Math.abs(dy) > DRAG_THRESHOLD) {
-        dragStarted = true;
-        cleanup();
+    beginFileDrag(e, entry.path, {
+      onStart: () => {
         setDraggingIndex(index);
         setHoveredIndex(null);
-
-        // Get a 16×16 OS icon saved to temp, then start native drag
-        // (16×16のOSアイコンを一時ファイルに取得してからネイティブドラッグを開始する)
-        invoke<string>("get_drag_icon_path", { path: entry.path })
-          .then((iconPath) => startDrag({ item: [entry.path], icon: iconPath }))
-          .catch((err) => console.error("Drag failed:", err))
-          .finally(() => setDraggingIndex(null));
-      }
-    };
-
-    const onMouseUp = () => {
-      cleanup();
-    };
-
-    const cleanup = () => {
-      document.removeEventListener("mousemove", onMouseMove);
-      document.removeEventListener("mouseup", onMouseUp);
-    };
-
-    document.addEventListener("mousemove", onMouseMove);
-    document.addEventListener("mouseup", onMouseUp);
+      },
+      onEnd: () => setDraggingIndex(null),
+    });
   }, []);
 
   // Reverse lookup of displayIndices so the cursor's entry index maps back to a virtual row
