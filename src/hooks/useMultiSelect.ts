@@ -43,6 +43,9 @@ export function useMultiSelect(
   const clearMarks = useCallback(() => {
     setStored(NONE);
     anchorRef.current = null;
+    // Otherwise the next Cmd+click would bring back the entry the cursor was left on
+    // (次のCmd+クリックで、カーソルが残っている項目まで選択に戻るのを防ぐ)
+    chosenRef.current = null;
     baseRef.current = NONE;
   }, []);
 

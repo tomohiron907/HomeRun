@@ -405,10 +405,17 @@ pub async fn select_ascii_input_source(app: tauri::AppHandle) -> Result<(), Stri
 // Use trash crate for safe deletion — sends to OS recycle bin instead of permanent removal
 // (trash crateでOSのゴミ箱に移動し、恒久削除を避ける)
 #[tauri::command]
-pub async fn move_to_trash(path: String) -> Result<(), String> {
-    tokio::task::spawn_blocking(move || trash::delete(&path).map_err(|e| e.to_string()))
-        .await
-        .map_err(|e| e.to_string())?
+pub async fn move_to_trash(paths: Vec<String>) -> Result<(), String> {
+    // Each call starts an AppleScript, so items go together rather than one by one; chunks keep
+    // the script within the OS limit on argument length
+    // (呼び出しごとにAppleScriptが起動するため一括で渡す。引数長のOS上限を超えないよう分割する)
+    tokio::task::spawn_blocking(move || {
+        paths
+            .chunks(200)
+            .try_for_each(|chunk| trash::delete_all(chunk).map_err(|e| e.to_string()))
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 // Returns names (not full paths) of entries that would conflict in dest_dir

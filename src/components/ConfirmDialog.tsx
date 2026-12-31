@@ -2,13 +2,13 @@ import { useEffect } from "react";
 import type { FileEntry } from "../types";
 
 interface ConfirmDialogProps {
-  entry: FileEntry;
+  entries: FileEntry[];
   onConfirm: () => void;
   onCancel: () => void;
 }
 
 export default function ConfirmDialog({
-  entry,
+  entries,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
@@ -35,8 +35,16 @@ export default function ConfirmDialog({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
       <div className="bg-zinc-800 border border-zinc-600 rounded-xl shadow-2xl p-6 w-80 flex flex-col gap-4">
         <div className="flex flex-col gap-1">
-          <p className="text-zinc-100 text-sm font-semibold">Move to Trash?</p>
-          <p className="text-zinc-400 text-xs break-all">{entry.name}</p>
+          <p className="text-zinc-100 text-sm font-semibold">
+            {entries.length > 1 ? `Move ${entries.length} items to Trash?` : "Move to Trash?"}
+          </p>
+          {/* Every name stays reachable, because marked rows may be scrolled out of view behind
+              the dialog (選択した行は画面外のこともあるため、全ての名前を確認できるようにする) */}
+          <ul className="text-zinc-400 text-xs break-all max-h-40 overflow-y-auto">
+            {entries.map((entry) => (
+              <li key={entry.path}>{entry.name}</li>
+            ))}
+          </ul>
         </div>
         <div className="flex gap-2 justify-end">
           <button
