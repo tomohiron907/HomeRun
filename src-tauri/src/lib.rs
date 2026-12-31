@@ -7,6 +7,7 @@ mod fs_watcher;
 mod license;
 mod macos_apps;
 mod macos_icon;
+mod macos_input_source;
 mod macos_preview;
 mod search_index;
 
@@ -265,6 +266,7 @@ pub fn run() {
             commands::move_file,
             commands::build_search_index,
             commands::fuzzy_search,
+            commands::select_ascii_input_source,
             commands::get_favorites,
             commands::eject_volume,
             commands::rename_file,

@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import type { FileEntry } from "../types/index";
+import { switchToAsciiInput } from "../utils/inputSource";
 
 export interface UseInlineSearchReturn {
   isOpen: boolean;
@@ -38,6 +39,9 @@ export function useInlineSearch(
   }, []);
 
   const open = useCallback(() => {
+    // Not awaited so the search UI appears without waiting for the IPC round-trip
+    // (IPCの往復を待たずに検索UIを表示するためawaitしない)
+    void switchToAsciiInput();
     setIsOpen(true);
     setIsConfirmed(false);
     setQueryState("");

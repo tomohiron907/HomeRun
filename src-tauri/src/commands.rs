@@ -382,6 +382,22 @@ pub fn airdrop_share(path: String, app: tauri::AppHandle) -> Result<(), String> 
     .map_err(|e| e.to_string())
 }
 
+// Commands may run off the main thread, where the Text Input Sources API aborts the process,
+// so the call is dispatched explicitly. The channel carries the OS error back to the caller
+// instead of losing it inside the closure
+// (TIS APIはメインスレッド外で呼ぶとプロセスが落ちるため明示的にディスパッチする。
+//  クロージャ内のエラーを握り潰さないようチャネルで呼び出し元へ返す)
+#[tauri::command]
+pub async fn select_ascii_input_source(app: tauri::AppHandle) -> Result<(), String> {
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    app.run_on_main_thread(move || {
+        tx.send(crate::macos_input_source::select_ascii_input_source())
+            .ok();
+    })
+    .map_err(|e| e.to_string())?;
+    rx.await.map_err(|e| e.to_string())?
+}
+
 // Use trash crate for safe deletion — sends to OS recycle bin instead of permanent removal
 // (trash crateでOSのゴミ箱に移動し、恒久削除を避ける)
 #[tauri::command]
