@@ -23,6 +23,12 @@ pub fn set_folder_color(path: &str, color: Option<&str>) -> Result<(), String> {
     update(|src| with_folder_color(src, path, color))
 }
 
+/// `None` removes the folder's key. A key that already jumps to another folder is only
+/// taken over when `replace` is set (Noneで解除。他のフォルダが使用中のキーはreplace指定時のみ上書き)
+pub fn set_jump_key(path: &str, key: Option<&str>, replace: bool) -> Result<(), String> {
+    update(|src| with_jump_key(src, path, key, replace))
+}
+
 fn update(edit: impl FnOnce(&str) -> Result<String, String>) -> Result<(), String> {
     let _guard = WRITE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     // Creates the file on a fresh install so there is something to edit
@@ -106,23 +112,74 @@ fn with_folder_color(src: &str, path: &str, color: Option<&str>) -> Result<Strin
             table.insert(&with_tilde(&wanted), toml_edit::value(color));
         } else {
             let key = keys.remove(0);
-            if let Some(old) = table.get_mut(&key).and_then(Item::as_value_mut) {
-                // Assigning alone would drop a comment after the value
-                // (代入だけでは値の後ろのコメントが消える)
-                let decor = old.decor().clone();
-                *old = color.into();
-                *old.decor_mut() = decor;
-            }
+            set_value(table, &key, color);
         }
     }
 
-    if !doc["folder_colors"].is_table() {
-        if let Some(table) = doc["folder_colors"].as_table_like_mut() {
-            for key in &keys {
+    Ok(render_without(doc, "folder_colors", &keys))
+}
+
+fn with_jump_key(
+    src: &str,
+    path: &str,
+    key: Option<&str>,
+    replace: bool,
+) -> Result<String, String> {
+    // The UI matches one key press, so any other name would be written but never fire
+    // (1回のキー入力と照合されるため、それ以外の名前は書けても動かない)
+    if key.is_some_and(|k| k.len() != 1 || !k.as_bytes()[0].is_ascii_graphic()) {
+        return Err("A jump key must be a single letter, number or symbol".to_string());
+    }
+
+    let mut doc = parse(src)?;
+    let wanted = normalize_path(path);
+    let table = section(&mut doc, "jumps")?;
+
+    // A folder keeps one key, so choosing a new one moves it instead of piling keys up
+    // (キーは1フォルダ1つとし、選び直したときに古いキーが残り続けないようにする)
+    let old_keys: Vec<String> = table
+        .iter()
+        .filter(|(k, v)| Some(*k) != key && v.as_str().is_some_and(|s| normalize_path(s) == wanted))
+        .map(|(k, _)| k.to_string())
+        .collect();
+
+    if let Some(key) = key {
+        match table.get(key).and_then(Item::as_str).map(str::to_string) {
+            Some(used_by) if normalize_path(&used_by) == wanted => {}
+            // The file may have been edited since the UI read it, so the check that
+            // protects an existing key has to happen here
+            // (UIが読んだ後に編集されている可能性があるため、既存キーの保護はここで判定する)
+            Some(used_by) if !replace => {
+                return Err(format!("\"{key}\" already jumps to {used_by}"));
+            }
+            Some(_) => set_value(table, key, &with_tilde(&wanted)),
+            None => {
+                table.insert(key, toml_edit::value(with_tilde(&wanted)));
+            }
+        }
+    }
+    Ok(render_without(doc, "jumps", &old_keys))
+}
+
+fn set_value(table: &mut dyn TableLike, key: &str, value: &str) {
+    if let Some(old) = table.get_mut(key).and_then(Item::as_value_mut) {
+        // Assigning alone would drop a comment after the value
+        // (代入だけでは値の後ろのコメントが消える)
+        let decor = old.decor().clone();
+        *old = value.into();
+        *old.decor_mut() = decor;
+    }
+}
+
+/// The document as text, minus the given entries of one section (指定した項目を除いた全文)
+fn render_without(mut doc: Document, section: &str, keys: &[String]) -> String {
+    if !doc[section].is_table() {
+        if let Some(table) = doc[section].as_table_like_mut() {
+            for key in keys {
                 table.remove(key);
             }
         }
-        return Ok(doc.to_string());
+        return doc.to_string();
     }
 
     // toml_edit ties the comment lines above an entry to that entry, and they are often a
@@ -131,14 +188,13 @@ fn with_folder_color(src: &str, path: &str, color: Option<&str>) -> Result<Strin
     //  目印を付けて該当行だけを落とし、コメントは残す)
     let marker = "\u{1}homerun-removed\u{1}";
     let rendered_marker = Value::from(marker).to_string();
-    for key in &keys {
-        doc["folder_colors"][key.as_str()] = toml_edit::value(marker);
+    for key in keys {
+        doc[section][key.as_str()] = toml_edit::value(marker);
     }
     let text = doc.to_string();
-    Ok(text
-        .split_inclusive('\n')
+    text.split_inclusive('\n')
         .filter(|line| !line.contains(rendered_marker.trim()))
-        .collect())
+        .collect()
 }
 
 fn with_favorite(src: &str, path: &str, favorite: bool) -> Result<String, String> {
@@ -322,6 +378,58 @@ mod tests {
         let out = with_folder_color("folder_colors = { \"/a\" = \"red\" }\n", "/a", None).unwrap();
         config::validate(&out).unwrap();
         assert!(!out.contains("red"));
+    }
+
+    #[test]
+    fn jump_keys_are_added_moved_and_removed() {
+        let projects = home("/Projects");
+        let added = with_jump_key(DEFAULT, &projects, Some("p"), false).unwrap();
+        let (gone, new) = changed(DEFAULT, &added);
+        assert!(gone.is_empty());
+        assert_eq!(new, [r#"p = "~/Projects""#]);
+
+        let moved = with_jump_key(&added, &projects, Some("."), false).unwrap();
+        let (gone, new) = changed(&added, &moved);
+        assert_eq!(gone, [r#"p = "~/Projects""#]);
+        assert_eq!(new, [r#""." = "~/Projects""#]);
+
+        let removed = with_jump_key(&moved, &projects, None, false).unwrap();
+        assert_eq!(removed, DEFAULT);
+        // Written as "~/" in the default file (既定では末尾スラッシュ付きで書かれている)
+        let removed = with_jump_key(DEFAULT, &home(""), None, false).unwrap();
+        assert_eq!(changed(DEFAULT, &removed).0, [r#"h = "~/""#]);
+    }
+
+    #[test]
+    fn a_used_jump_key_is_only_replaced_on_request() {
+        let src = "[jumps]\n# main\na = \"~/A\" # a\nb = \"~/B\"\n";
+        assert!(with_jump_key(src, &home("/B"), Some("a"), false).is_err());
+        assert_eq!(
+            with_jump_key(src, &home("/B"), Some("a"), true).unwrap(),
+            "[jumps]\n# main\na = \"~/B\" # a\n"
+        );
+        assert_eq!(
+            with_jump_key(src, &home("/A"), Some("a"), false).unwrap(),
+            src
+        );
+    }
+
+    #[test]
+    fn every_key_the_menu_accepts_can_be_written() {
+        for key in (b'!'..=b'~').map(|b| (b as char).to_string()) {
+            let out = with_jump_key("", "/a", Some(&key), false).unwrap();
+            config::validate(&out).unwrap();
+            assert_eq!(parse(&out).unwrap()["jumps"][&key].as_str(), Some("/a"));
+            let out = with_jump_key(&out, "/a", None, false).unwrap();
+            assert_eq!(out, "[jumps]\n");
+        }
+        for key in ["", " ", "ab", "あ"] {
+            assert!(with_jump_key("", "/a", Some(key), false).is_err());
+        }
+        let inline = "jumps = { a = \"/a\" }\n";
+        let out = with_jump_key(inline, "/a", Some("b"), false).unwrap();
+        config::validate(&out).unwrap();
+        assert!(out.contains("b = ") && !out.contains("a = "));
     }
 
     #[test]

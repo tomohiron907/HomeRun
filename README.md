@@ -18,7 +18,7 @@ HomeRun lives in the menu bar. Press a global hotkey to bring it up, go where yo
 - Copy, cut, paste, rename, create, move to Trash and AirDrop from the keyboard
 - Drag and drop to and from other apps
 - Your own shell scripts as actions on the selected file
-- Add favorites and color folders from the context menu
+- Add favorites, color folders and set jump keys from the context menu
 - Hotkeys, sort order, folder colors and favorites set in one TOML file
 
 ## Requirements

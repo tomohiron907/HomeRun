@@ -16,6 +16,7 @@ import ContextMenu from "./components/ContextMenu";
 import OpenWithMenu from "./components/OpenWithMenu";
 import ActionsMenu from "./components/ActionsMenu";
 import FolderColorMenu from "./components/FolderColorMenu";
+import JumpKeyMenu from "./components/JumpKeyMenu";
 import SortMenu, { sortLabel } from "./components/SortMenu";
 import UpdatePrompt from "./components/UpdatePrompt";
 import OnboardingGuide from "./components/OnboardingGuide";
@@ -127,6 +128,9 @@ function App() {
 
   const [isFolderColorMenuOpen, setIsFolderColorMenuOpen] = useState(false);
   const closeFolderColorMenu = useCallback(() => setIsFolderColorMenuOpen(false), []);
+
+  const [isJumpKeyMenuOpen, setIsJumpKeyMenuOpen] = useState(false);
+  const closeJumpKeyMenu = useCallback(() => setIsJumpKeyMenuOpen(false), []);
 
   const [pendingRename, setPendingRename] = useState<typeof entries[0] | null>(null);
   const [pendingNew, setPendingNew] = useState<"folder" | "file" | null>(null);
@@ -560,7 +564,7 @@ function App() {
     skipPaths: cutPaths,
     onOpenFuzzyFinder: fuzzyFinder.open,
     isFuzzyFinderOpen: fuzzyFinder.isOpen,
-    isBlockingModalOpen: updater.isModalOpen || onboarding.isOpen || isSortMenuOpen || isFolderColorMenuOpen,
+    isBlockingModalOpen: updater.isModalOpen || onboarding.isOpen || isSortMenuOpen || isFolderColorMenuOpen || isJumpKeyMenuOpen,
     onOpenInlineSearch: inlineSearch.open,
     isInlineSearchOpen: inlineSearch.isOpen,
     isInlineSearchConfirmed: inlineSearch.isConfirmed,
@@ -613,6 +617,26 @@ function App() {
   const icons = useFileIcons([...parentEntries, ...entries]);
 
   const selectedEntry = entries[selectedIndex] ?? null;
+  const selectedJumpKeys = Object.keys(jumpTargets)
+    .filter((key) => jumpTargets[key] === selectedEntry?.path)
+    .sort();
+
+  const saveJumpKey = async (key: string | null, replace: boolean) => {
+    if (!selectedEntry) return;
+    const { path, name } = selectedEntry;
+    try {
+      await invoke("set_jump_key", { path, key, replace });
+      // Nothing in the list shows jump keys, so say what the change did
+      // (一覧にはジャンプキーが表示されないため、結果を言葉で伝える)
+      showToast(
+        key ? `Press G then ${key.toUpperCase()} to jump to ${name}` : `Removed the jump key for ${name}`,
+        "success"
+      );
+    } catch (err) {
+      showToast(String(err), "error");
+    }
+    loadJumpTargets();
+  };
 
   return (
     <div className={`relative flex flex-col h-screen bg-zinc-900/5 text-zinc-100 font-mono select-none rounded-xl overflow-hidden border ${import.meta.env.DEV ? "border-2 border-blue-300" : "border-white/40"}`}>
@@ -802,7 +826,8 @@ function App() {
         isActionsOpen={actionsMenu.isOpen}
         isSortOpen={isSortMenuOpen}
         isFolderColorOpen={isFolderColorMenuOpen}
-        folder={selectedEntry?.is_dir ? { isFavorite: selectedEntry.is_favorite } : null}
+        isJumpKeyOpen={isJumpKeyMenuOpen}
+        folder={selectedEntry?.is_dir ? { isFavorite: selectedEntry.is_favorite, jumpKeys: selectedJumpKeys } : null}
         operationBindings={operationBindings}
         onOpen={() => {
           const entry = entries[selectedIndex];
@@ -821,6 +846,12 @@ function App() {
           void saveToConfig("set_favorite", { path, favorite: !is_favorite }, name);
         }}
         onFolderColor={() => setIsFolderColorMenuOpen(true)}
+        onJumpKey={() => {
+          // config.toml may have been edited while the window stayed open
+          // (ウィンドウを開いたまま設定ファイルが編集されている可能性がある)
+          loadJumpTargets();
+          setIsJumpKeyMenuOpen(true);
+        }}
         onRename={() => {
           const entry = entries[selectedIndex];
           if (entry) setPendingRename(entry);
@@ -908,6 +939,23 @@ function App() {
           void saveToConfig("set_folder_color", { path, color }, name);
         }}
         onClose={closeFolderColorMenu}
+      />
+      <JumpKeyMenu
+        isOpen={isJumpKeyMenuOpen}
+        position={
+          contextMenu.position && {
+            x: contextMenu.position.x + 208 + 8,
+            y: contextMenu.position.y,
+          }
+        }
+        folderName={selectedEntry?.name ?? ""}
+        currentKeys={selectedJumpKeys}
+        jumpTargets={jumpTargets}
+        onSelect={(key, replace) => {
+          contextMenu.close();
+          void saveJumpKey(key, replace);
+        }}
+        onClose={closeJumpKeyMenu}
       />
       {toast && (
         // Fixed bottom-center toast, auto-dismissed after 3 seconds

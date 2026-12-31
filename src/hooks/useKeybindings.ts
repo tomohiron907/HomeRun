@@ -167,6 +167,28 @@ export function useKeybindings({
       // (Actionsメニューが開いている間は自身のハンドラに委ねてここでは何もしない)
       if (isActionsMenuOpen) return;
 
+      // Checked before the shortcuts below because those can be bare keys too: with
+      // inline_search = "f", a folder registered under f could never be reached
+      // (下のショートカットには "f" のような単独キーも設定できるため先に判定する。
+      //  後にすると、同じキーに登録したフォルダへジャンプできない)
+      if (gPendingRef.current) {
+        // Shift arrives as its own event before a key such as "?" and must not end the wait
+        // ("?" などの前にShift単独のイベントが届くため、そこで待機を終わらせない)
+        if (["Shift", "Meta", "Control", "Alt", "CapsLock"].includes(e.key)) return;
+        gPendingRef.current = false;
+        if (gTimerRef.current !== null) {
+          clearTimeout(gTimerRef.current);
+          gTimerRef.current = null;
+        }
+        // Combinations such as Cmd+C keep their usual meaning (Cmd+Cなどは通常どおり扱う)
+        if (!e.metaKey && !e.ctrlKey && !e.altKey) {
+          e.preventDefault();
+          const path = jumpTargets[e.key];
+          if (path) jumpToDirectory(path);
+          return;
+        }
+      }
+
       // Config-driven shortcut to open inline search (filter within the current directory)
       // (設定可能なキーでカレントディレクトリのインライン検索を開く)
       if (matchesKeybinding(e, operationBindings.inline_search)) {
@@ -283,20 +305,6 @@ export function useKeybindings({
       if (e.key === "Enter" && e.shiftKey) {
         e.preventDefault();
         onOpenWith();
-        return;
-      }
-
-      // When g is pending, the next key selects the jump target instead of the normal action
-      // (g入力待ち中は次のキーを通常アクションではなくジャンプターゲット選択として扱う)
-      if (gPendingRef.current) {
-        e.preventDefault();
-        gPendingRef.current = false;
-        if (gTimerRef.current !== null) {
-          clearTimeout(gTimerRef.current);
-          gTimerRef.current = null;
-        }
-        const path = jumpTargets[e.key];
-        if (path) jumpToDirectory(path);
         return;
       }
 

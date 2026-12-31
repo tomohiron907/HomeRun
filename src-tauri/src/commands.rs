@@ -689,6 +689,15 @@ pub async fn set_folder_color(path: String, color: Option<String>) -> Result<(),
     .map_err(|e| e.to_string())?
 }
 
+#[tauri::command]
+pub async fn set_jump_key(path: String, key: Option<String>, replace: bool) -> Result<(), String> {
+    tokio::task::spawn_blocking(move || {
+        crate::config_edit::set_jump_key(&path, key.as_deref(), replace)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 /// Scan /Volumes/ and return mounted external volumes.
 /// Uses `diskutil list external physical` as an allowlist so that disk images (DMG mounts),
 /// recovery partitions, and other non-physical volumes are excluded automatically.
