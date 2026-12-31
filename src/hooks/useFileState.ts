@@ -184,8 +184,16 @@ export function useFileState() {
     [currentPath, loadDir, entries, selectedIndex]
   );
 
+  // Favorites move to the top of the list, so the cursor has to follow the item by name
+  // (お気に入りは先頭に移動するため、カーソルは名前で項目を追う)
+  const refresh = useCallback(
+    (focusName: string) => loadDir(currentPath, focusName),
+    [currentPath, loadDir]
+  );
+
   return {
     currentPath,
+    refresh,
     sortOverride: sortOverrides.get(sortKey(currentPath)) ?? null,
     changeSort,
     entries,

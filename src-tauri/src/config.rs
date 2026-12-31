@@ -315,6 +315,14 @@ pub fn load_or_init() -> AppConfig {
     }
 }
 
+/// Whether the loader would accept this text instead of falling back to defaults
+/// (既定値へのフォールバックなしで読み込める内容かどうか)
+pub fn validate(src: &str) -> Result<(), String> {
+    toml::from_str::<RawAppConfig>(src)
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
 fn build_app_config(raw: RawAppConfig) -> AppConfig {
     let defaults = resolve_sort_config(&raw.defaults, SortConfig::default());
 
@@ -328,7 +336,7 @@ fn build_app_config(raw: RawAppConfig) -> AppConfig {
         .directories
         .into_iter()
         .map(|(k, partial)| {
-            let key = strip_trailing_slash(&expand_tilde(k.trim().to_string())).to_string();
+            let key = normalize_path(&k);
             (key, resolve_sort_config(&partial, defaults))
         })
         .collect();
@@ -390,7 +398,7 @@ fn build_app_config(raw: RawAppConfig) -> AppConfig {
         .folder_colors
         .into_iter()
         .map(|(k, v)| {
-            let key = strip_trailing_slash(&expand_tilde(k.trim().to_string())).to_string();
+            let key = normalize_path(&k);
             (key, v)
         })
         .collect();
@@ -446,15 +454,17 @@ fn resolve_fuzzy_finder_config(raw: RawFuzzyFinderConfig) -> FuzzyFinderConfig {
     defaults
 }
 
+/// Favorites shown while the config has no list of its own; public so an edit from the menu
+/// can write them out (設定に一覧が無いときの既定値。メニューからの編集時に書き出すため公開する)
+pub const DEFAULT_FAVORITES: [&str; 4] =
+    ["~/Applications", "~/Downloads", "~/Desktop", "~/Documents"];
+
 fn default_favorites_config() -> FavoritesConfig {
-    let home = std::env::var("HOME").unwrap_or_default();
     FavoritesConfig {
-        directories: vec![
-            format!("{home}/Applications"),
-            format!("{home}/Downloads"),
-            format!("{home}/Desktop"),
-            format!("{home}/Documents"),
-        ],
+        directories: DEFAULT_FAVORITES
+            .iter()
+            .map(|p| normalize_path(p))
+            .collect(),
     }
 }
 
@@ -464,7 +474,7 @@ fn resolve_favorites_config(raw: RawFavoritesConfig) -> FavoritesConfig {
             // Expand `~` so users can write "~/Downloads" in the config file;
             // cloud service names ("iCloud Drive" etc.) don't start with `~` so they pass through unchanged
             // (クラウドサービス名は ~ で始まらないのでexpand_tildeを通しても変化しない)
-            directories: dirs.into_iter().map(expand_tilde).collect(),
+            directories: dirs.iter().map(|d| normalize_path(d)).collect(),
         },
         None => default_favorites_config(),
     }
@@ -477,6 +487,12 @@ fn expand_tilde(path: String) -> String {
     } else {
         path
     }
+}
+
+/// Turn a path as written in the config into the form listings use, so that "~/A",
+/// "~/A/" and "/Users/me/A" compare equal (設定の書き方の違いを吸収し、一覧のパスと比較できる形にする)
+pub fn normalize_path(path: &str) -> String {
+    strip_trailing_slash(&expand_tilde(path.trim().to_string())).to_string()
 }
 
 /// Strip trailing slash unless the path is the filesystem root "/".

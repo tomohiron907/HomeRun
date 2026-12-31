@@ -1,6 +1,7 @@
 mod actions;
 mod commands;
 mod config;
+mod config_edit;
 mod frecency;
 mod fs_ops;
 mod fs_watcher;
@@ -256,6 +257,8 @@ pub fn run() {
             commands::fuzzy_search,
             commands::select_ascii_input_source,
             commands::get_favorites,
+            commands::set_favorite,
+            commands::set_folder_color,
             commands::eject_volume,
             commands::rename_file,
             commands::create_directory,

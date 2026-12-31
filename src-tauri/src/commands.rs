@@ -673,6 +673,22 @@ pub fn get_favorites() -> Vec<FavoriteItemDto> {
     items
 }
 
+#[tauri::command]
+pub async fn set_favorite(path: String, favorite: bool) -> Result<(), String> {
+    tokio::task::spawn_blocking(move || crate::config_edit::set_favorite(&path, favorite))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn set_folder_color(path: String, color: Option<String>) -> Result<(), String> {
+    tokio::task::spawn_blocking(move || {
+        crate::config_edit::set_folder_color(&path, color.as_deref())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 /// Scan /Volumes/ and return mounted external volumes.
 /// Uses `diskutil list external physical` as an allowlist so that disk images (DMG mounts),
 /// recovery partitions, and other non-physical volumes are excluded automatically.
