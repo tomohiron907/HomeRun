@@ -21,11 +21,16 @@ interface ContextMenuProps {
   isOpenWithOpen: boolean;
   isActionsOpen: boolean;
   isSortOpen: boolean;
+  isFolderColorOpen: boolean;
+  // null when the selection is not a folder (フォルダ以外を選択中はnull)
+  folder: { isFavorite: boolean } | null;
   operationBindings: OperationBindings;
   onOpen: () => void;
   onOpenWith: () => void;
   onActions: () => void;
   onSort?: () => void; // Omitted where sorting is unavailable (並べ替えできない場面では渡さない)
+  onToggleFavorite: () => void;
+  onFolderColor: () => void;
   onRename: () => void;
   onCopy: () => void;
   onCopyPath: () => void;
@@ -74,7 +79,7 @@ function formatBinding(binding: string): string {
 const CARD_W = 208; // w-52 = 13rem = 208px
 const HEADER_H = 44;
 const FOOTER_H = 33;
-const ITEM_H = 36; // text-sm line (20px) + py-2; overestimating pushes a full menu off the top (大きすぎると項目が多いとき上端からはみ出す)
+const ITEM_H = 32; // text-sm line (20px) + py-1.5, so the longest menu fits the 600px window (最長でも600pxに収まる高さ); overestimating pushes a full menu off the top (大きすぎると項目が多いとき上端からはみ出す)
 const SEPARATOR_H = 17;
 
 export default function ContextMenu({
@@ -85,11 +90,15 @@ export default function ContextMenu({
   isOpenWithOpen,
   isActionsOpen,
   isSortOpen,
+  isFolderColorOpen,
+  folder,
   operationBindings,
   onOpen,
   onOpenWith,
   onActions,
   onSort,
+  onToggleFavorite,
+  onFolderColor,
   onRename,
   onCopy,
   onCopyPath,
@@ -121,6 +130,12 @@ export default function ContextMenu({
     { label: "Open With", hint: "▶", action: onOpenWith, submenu: true },
     { label: "Actions", hint: "▶", action: onActions, submenu: true },
     ...(onSort ? [{ label: "Sort By", hint: "▶", action: onSort, submenu: true }] : []),
+    ...(folder
+      ? [
+          { label: "Folder Color", hint: "▶", action: onFolderColor, submenu: true },
+          { label: folder.isFavorite ? "Remove from Favorites" : "Add to Favorites", hint: "", action: onToggleFavorite },
+        ]
+      : []),
     { label: "Rename", hint: formatBinding(operationBindings.rename), action: onRename },
     { label: "Copy", hint: formatBinding(operationBindings.copy), action: onCopy },
     { label: "Copy Path", hint: formatBinding(operationBindings.copy_path), action: onCopyPath },
@@ -142,11 +157,11 @@ export default function ContextMenu({
     if (!isOpen) return;
 
     function handleKeyDown(e: KeyboardEvent) {
-      // Defer all key handling to the OpenWith, Actions or Sort submenu while it is open;
+      // Defer all key handling to a submenu while it is open;
       // their handlers fire after ours due to capture order,
       // so we must explicitly skip here to avoid double-processing
-      // (OpenWith・Actions・Sortが開いている間はそちらのハンドラに委ねるため早期リターンする)
-      if (isOpenWithOpen || isActionsOpen || isSortOpen) return;
+      // (サブメニューが開いている間はそちらのハンドラに委ねるため早期リターンする)
+      if (isOpenWithOpen || isActionsOpen || isSortOpen || isFolderColorOpen) return;
 
       switch (e.key) {
         case "Escape":
@@ -197,7 +212,7 @@ export default function ContextMenu({
     return () => document.removeEventListener("keydown", handleKeyDown, { capture: true });
   // items array changes when hasPaste changes, so include hasPaste in deps
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, isOpenWithOpen, isActionsOpen, isSortOpen, selectedIndex, onClose, hasPaste, onOpen, onOpenWith, onActions, onSort, onRename, onCopy, onCopyPath, onOpenInTerminal, onAirDrop, onPaste, onNewFolder, onNewFile, onTrash]);
+  }, [isOpen, isOpenWithOpen, isActionsOpen, isSortOpen, isFolderColorOpen, folder, selectedIndex, onClose, hasPaste, onOpen, onOpenWith, onActions, onSort, onToggleFavorite, onFolderColor, onRename, onCopy, onCopyPath, onOpenInTerminal, onAirDrop, onPaste, onNewFolder, onNewFile, onTrash]);
 
   if (!isOpen || !position) return null;
 
@@ -246,7 +261,7 @@ export default function ContextMenu({
                 <div className="mx-3 my-1 h-px bg-zinc-700" />
               )}
               <div
-                className={`flex items-center justify-between gap-3 px-4 py-2 cursor-pointer text-sm ${
+                className={`flex items-center justify-between gap-3 px-4 py-1.5 cursor-pointer text-sm ${
                   i === selectedIndex
                     ? "bg-blue-600/80 text-white"
                     : `${item.danger ? "text-red-400" : "text-zinc-300"} hover:bg-zinc-800/50`

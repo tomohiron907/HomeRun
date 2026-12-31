@@ -15,6 +15,7 @@ import HistoryPopup from "./components/HistoryPopup";
 import ContextMenu from "./components/ContextMenu";
 import OpenWithMenu from "./components/OpenWithMenu";
 import ActionsMenu from "./components/ActionsMenu";
+import FolderColorMenu from "./components/FolderColorMenu";
 import SortMenu, { sortLabel } from "./components/SortMenu";
 import UpdatePrompt from "./components/UpdatePrompt";
 import OnboardingGuide from "./components/OnboardingGuide";
@@ -76,6 +77,7 @@ function App() {
     parentSelectedIndex,
     sortOverride,
     changeSort,
+    refresh,
   } = useFileState();
 
   const fuzzyFinder = useFuzzyFinder(currentPath);
@@ -123,6 +125,9 @@ function App() {
   const [isSortMenuOpen, setIsSortMenuOpen] = useState(false);
   const closeSortMenu = useCallback(() => setIsSortMenuOpen(false), []);
 
+  const [isFolderColorMenuOpen, setIsFolderColorMenuOpen] = useState(false);
+  const closeFolderColorMenu = useCallback(() => setIsFolderColorMenuOpen(false), []);
+
   const [pendingRename, setPendingRename] = useState<typeof entries[0] | null>(null);
   const [pendingNew, setPendingNew] = useState<"folder" | "file" | null>(null);
 
@@ -144,6 +149,18 @@ function App() {
     setToast({ message, type });
     setTimeout(() => setToast(null), 3000);
   }, []);
+
+  const saveToConfig = useCallback(
+    async (command: string, args: Record<string, unknown>, focusName: string) => {
+      try {
+        await invoke(command, args);
+        await refresh(focusName);
+      } catch (err) {
+        showToast(String(err), "error");
+      }
+    },
+    [refresh, showToast]
+  );
 
   const handleNewItemConfirm = useCallback(async (name: string) => {
     if (!currentPath || !pendingNew) return;
@@ -543,7 +560,7 @@ function App() {
     skipPaths: cutPaths,
     onOpenFuzzyFinder: fuzzyFinder.open,
     isFuzzyFinderOpen: fuzzyFinder.isOpen,
-    isBlockingModalOpen: updater.isModalOpen || onboarding.isOpen || isSortMenuOpen,
+    isBlockingModalOpen: updater.isModalOpen || onboarding.isOpen || isSortMenuOpen || isFolderColorMenuOpen,
     onOpenInlineSearch: inlineSearch.open,
     isInlineSearchOpen: inlineSearch.isOpen,
     isInlineSearchConfirmed: inlineSearch.isConfirmed,
@@ -784,6 +801,8 @@ function App() {
         isOpenWithOpen={openWithMenu.isOpen}
         isActionsOpen={actionsMenu.isOpen}
         isSortOpen={isSortMenuOpen}
+        isFolderColorOpen={isFolderColorMenuOpen}
+        folder={selectedEntry?.is_dir ? { isFavorite: selectedEntry.is_favorite } : null}
         operationBindings={operationBindings}
         onOpen={() => {
           const entry = entries[selectedIndex];
@@ -796,6 +815,12 @@ function App() {
         onOpenWith={handleOpenWithFromContextMenu}
         onActions={openActionsMenuFromContextMenu}
         onSort={isPreviewMode ? undefined : () => setIsSortMenuOpen(true)}
+        onToggleFavorite={() => {
+          if (!selectedEntry) return;
+          const { path, name, is_favorite } = selectedEntry;
+          void saveToConfig("set_favorite", { path, favorite: !is_favorite }, name);
+        }}
+        onFolderColor={() => setIsFolderColorMenuOpen(true)}
         onRename={() => {
           const entry = entries[selectedIndex];
           if (entry) setPendingRename(entry);
@@ -866,6 +891,23 @@ function App() {
           contextMenu.close();
         }}
         onClose={closeSortMenu}
+      />
+      <FolderColorMenu
+        isOpen={isFolderColorMenuOpen}
+        position={
+          contextMenu.position && {
+            x: contextMenu.position.x + 208 + 8,
+            y: contextMenu.position.y,
+          }
+        }
+        current={selectedEntry?.color_label ?? ""}
+        onSelect={(color) => {
+          contextMenu.close();
+          if (!selectedEntry || (color ?? "") === selectedEntry.color_label) return;
+          const { path, name } = selectedEntry;
+          void saveToConfig("set_folder_color", { path, color }, name);
+        }}
+        onClose={closeFolderColorMenu}
       />
       {toast && (
         // Fixed bottom-center toast, auto-dismissed after 3 seconds

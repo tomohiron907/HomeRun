@@ -15,6 +15,8 @@ const COLOR_MAP: Record<string, ColorDef> = {
   gray:   { twClass: "text-zinc-400",   imgFilter: "grayscale(1)" },
 };
 
+export const FOLDER_COLORS = Object.keys(COLOR_MAP);
+
 export function getFolderColor(label: string): ColorDef | null {
   return COLOR_MAP[label] ?? null;
 }
