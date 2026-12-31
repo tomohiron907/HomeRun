@@ -3,6 +3,7 @@ import type { SortBy, SortOverride } from "../types";
 
 interface SortMenuProps {
   isOpen: boolean;
+  position: { x: number; y: number } | null; // null = centered (nullは画面中央)
   current: SortOverride | null; // null = config.toml order (nullは設定ファイルの並び順)
   onSelect: (sort: SortOverride | null) => void;
   onClose: () => void;
@@ -16,6 +17,11 @@ interface SortChoice {
   // (1キーで済むよう、その言葉で普通に期待される向きを初期値にする)
   initialOrder: "asc" | "desc";
 }
+
+// Approximate card dimensions used for viewport-edge clamping
+// (ビューポート端でカードが切れないようにするための概算サイズ)
+const CARD_W = 240; // w-60 = 15rem
+const CARD_H = 270;
 
 const CHOICES: SortChoice[] = [
   { sortBy: "name", key: "n", label: "Name", initialOrder: "asc" },
@@ -49,7 +55,7 @@ function resolveChoice(choice: SortChoice, current: SortOverride | null): SortOv
   return { sort_by: choice.sortBy, sort_order };
 }
 
-export default function SortMenu({ isOpen, current, onSelect, onClose }: SortMenuProps) {
+export default function SortMenu({ isOpen, position, current, onSelect, onClose }: SortMenuProps) {
   const cardRef = useRef<HTMLDivElement>(null);
   const [selectedIndex, setSelectedIndex] = useState(0);
 
@@ -110,9 +116,14 @@ export default function SortMenu({ isOpen, current, onSelect, onClose }: SortMen
 
   if (!isOpen) return null;
 
+  const placement = position && {
+    left: Math.max(8, Math.min(position.x, window.innerWidth - CARD_W - 8)),
+    top: Math.max(8, Math.min(position.y, window.innerHeight - CARD_H - 8)),
+  };
+
   return (
     <div
-      className="fixed inset-0 bg-black/40 flex items-center justify-center"
+      className={`fixed inset-0 bg-black/40 ${placement ? "" : "flex items-center justify-center"}`}
       style={{ zIndex: 90 }}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -121,7 +132,8 @@ export default function SortMenu({ isOpen, current, onSelect, onClose }: SortMen
       <div
         ref={cardRef}
         tabIndex={-1}
-        className="w-60 bg-zinc-900 border border-zinc-700 rounded-xl shadow-2xl overflow-hidden animate-finder-appear outline-none"
+        className={`${placement ? "fixed" : ""} w-60 bg-zinc-900 border border-zinc-700 rounded-xl shadow-2xl overflow-hidden animate-finder-appear outline-none`}
+        style={placement ?? undefined}
       >
         <div className="flex items-center px-4 py-2.5 border-b border-zinc-700">
           <span className="flex-1 text-zinc-300 text-sm font-semibold">Sort this folder by</span>

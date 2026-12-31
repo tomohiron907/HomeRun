@@ -786,6 +786,7 @@ function App() {
         hasPaste={clipboard.length > 0}
         isOpenWithOpen={openWithMenu.isOpen}
         isActionsOpen={actionsMenu.isOpen}
+        isSortOpen={isSortMenuOpen}
         operationBindings={operationBindings}
         onOpen={() => {
           const entry = entries[selectedIndex];
@@ -797,6 +798,7 @@ function App() {
         }}
         onOpenWith={handleOpenWithFromContextMenu}
         onActions={openActionsMenuFromContextMenu}
+        onSort={isPreviewMode ? undefined : () => setIsSortMenuOpen(true)}
         onRename={() => {
           const entry = entries[selectedIndex];
           if (entry) setPendingRename(entry);
@@ -853,8 +855,19 @@ function App() {
       )}
       <SortMenu
         isOpen={isSortMenuOpen}
+        // Beside the context menu when opened from it, like the other submenus
+        // (コンテキストメニューから開いたときは他のサブメニューと同じく隣に並べる)
+        position={
+          contextMenu.position && {
+            x: contextMenu.position.x + 208 + 8,
+            y: contextMenu.position.y,
+          }
+        }
         current={sortOverride}
-        onSelect={changeSort}
+        onSelect={(sort) => {
+          changeSort(sort);
+          contextMenu.close();
+        }}
         onClose={closeSortMenu}
       />
       {toast && (

@@ -20,10 +20,12 @@ interface ContextMenuProps {
   hasPaste: boolean;
   isOpenWithOpen: boolean;
   isActionsOpen: boolean;
+  isSortOpen: boolean;
   operationBindings: OperationBindings;
   onOpen: () => void;
   onOpenWith: () => void;
   onActions: () => void;
+  onSort?: () => void; // Omitted where sorting is unavailable (並べ替えできない場面では渡さない)
   onRename: () => void;
   onCopy: () => void;
   onCopyPath: () => void;
@@ -72,7 +74,7 @@ function formatBinding(binding: string): string {
 const CARD_W = 208; // w-52 = 13rem = 208px
 const HEADER_H = 44;
 const FOOTER_H = 33;
-const ITEM_H = 40;
+const ITEM_H = 36; // text-sm line (20px) + py-2; overestimating pushes a full menu off the top (大きすぎると項目が多いとき上端からはみ出す)
 const SEPARATOR_H = 17;
 
 export default function ContextMenu({
@@ -82,10 +84,12 @@ export default function ContextMenu({
   hasPaste,
   isOpenWithOpen,
   isActionsOpen,
+  isSortOpen,
   operationBindings,
   onOpen,
   onOpenWith,
   onActions,
+  onSort,
   onRename,
   onCopy,
   onCopyPath,
@@ -116,6 +120,7 @@ export default function ContextMenu({
     // (submenuフラグでこのアイテムが親メニューを閉じないようにする)
     { label: "Open With", hint: "▶", action: onOpenWith, submenu: true },
     { label: "Actions", hint: "▶", action: onActions, submenu: true },
+    ...(onSort ? [{ label: "Sort By", hint: "▶", action: onSort, submenu: true }] : []),
     { label: "Rename", hint: formatBinding(operationBindings.rename), action: onRename },
     { label: "Copy", hint: formatBinding(operationBindings.copy), action: onCopy },
     { label: "Copy Path", hint: formatBinding(operationBindings.copy_path), action: onCopyPath },
@@ -137,11 +142,11 @@ export default function ContextMenu({
     if (!isOpen) return;
 
     function handleKeyDown(e: KeyboardEvent) {
-      // Defer all key handling to the OpenWith or Actions submenu while it is open;
+      // Defer all key handling to the OpenWith, Actions or Sort submenu while it is open;
       // their handlers fire after ours due to capture order,
       // so we must explicitly skip here to avoid double-processing
-      // (OpenWithまたはActionsが開いている間はそちらのハンドラに委ねるため早期リターンする)
-      if (isOpenWithOpen || isActionsOpen) return;
+      // (OpenWith・Actions・Sortが開いている間はそちらのハンドラに委ねるため早期リターンする)
+      if (isOpenWithOpen || isActionsOpen || isSortOpen) return;
 
       switch (e.key) {
         case "Escape":
@@ -192,7 +197,7 @@ export default function ContextMenu({
     return () => document.removeEventListener("keydown", handleKeyDown, { capture: true });
   // items array changes when hasPaste changes, so include hasPaste in deps
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, isOpenWithOpen, isActionsOpen, selectedIndex, onClose, hasPaste, onOpen, onOpenWith, onActions, onRename, onCopy, onCopyPath, onOpenInTerminal, onAirDrop, onPaste, onNewFolder, onNewFile, onTrash]);
+  }, [isOpen, isOpenWithOpen, isActionsOpen, isSortOpen, selectedIndex, onClose, hasPaste, onOpen, onOpenWith, onActions, onSort, onRename, onCopy, onCopyPath, onOpenInTerminal, onAirDrop, onPaste, onNewFolder, onNewFile, onTrash]);
 
   if (!isOpen || !position) return null;
 
@@ -202,7 +207,7 @@ export default function ContextMenu({
   let x = position.x;
   let y = position.y;
   if (x + CARD_W > window.innerWidth) x = position.x - CARD_W - 8;
-  if (y + cardH > window.innerHeight) y = window.innerHeight - cardH - 8;
+  if (y + cardH > window.innerHeight) y = Math.max(8, window.innerHeight - cardH - 8);
 
   return (
     // Overlay — dims the rest of the window to match FuzzyFinder / FavoritesPopup behaviour
