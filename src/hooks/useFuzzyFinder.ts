@@ -1,5 +1,6 @@
 import { useState, useCallback, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { switchToAsciiInput } from "../utils/inputSource";
 
 export interface FuzzyResult {
   name: string;
@@ -19,6 +20,9 @@ export function useFuzzyFinder(currentPath: string) {
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const open = useCallback(async () => {
+    // Not awaited so the search UI appears without waiting for the IPC round-trip
+    // (IPCの往復を待たずに検索UIを表示するためawaitしない)
+    void switchToAsciiInput();
     setIsOpen(true);
     setQueryState("");
     setResults([]);
