@@ -15,7 +15,6 @@ import HistoryPopup from "./components/HistoryPopup";
 import ContextMenu from "./components/ContextMenu";
 import OpenWithMenu from "./components/OpenWithMenu";
 import ActionsMenu from "./components/ActionsMenu";
-import LicenseGate from "./components/LicenseGate";
 import UpdatePrompt from "./components/UpdatePrompt";
 import OnboardingGuide from "./components/OnboardingGuide";
 import type { FlyingItemData } from "./components/FlyingClone";
@@ -31,7 +30,6 @@ import type { FavoriteItem } from "./hooks/useFavoritesPopup";
 import { useHistoryPopup } from "./hooks/useHistoryPopup";
 import type { HistoryEntry } from "./hooks/useHistoryPopup";
 import { useContextMenu } from "./hooks/useContextMenu";
-import { useLicense } from "./hooks/useLicense";
 import { useUpdater } from "./hooks/useUpdater";
 import { useOnboarding } from "./hooks/useOnboarding";
 
@@ -82,7 +80,6 @@ function App() {
   const favoritesPopup = useFavoritesPopup();
   const historyPopup = useHistoryPopup();
   const contextMenu = useContextMenu();
-  const license = useLicense();
   const updater = useUpdater();
   const onboarding = useOnboarding();
 
@@ -540,7 +537,7 @@ function App() {
     skipPaths: cutPaths,
     onOpenFuzzyFinder: fuzzyFinder.open,
     isFuzzyFinderOpen: fuzzyFinder.isOpen,
-    isBlockingModalOpen: license.isModalOpen || updater.isModalOpen || onboarding.isOpen,
+    isBlockingModalOpen: updater.isModalOpen || onboarding.isOpen,
     onOpenInlineSearch: inlineSearch.open,
     isInlineSearchOpen: inlineSearch.isOpen,
     isInlineSearchConfirmed: inlineSearch.isConfirmed,
@@ -847,17 +844,6 @@ function App() {
           {toast.message}
         </div>
       )}
-      <LicenseGate
-        status={license.status}
-        error={license.error}
-        isActivating={license.isActivating}
-        onActivate={license.activate}
-        onDeactivate={license.deactivate}
-        onPurchase={license.openPurchasePage}
-        isPanelOpen={license.isPanelOpen}
-        onClosePanel={license.closePanel}
-      />
-
       <UpdatePrompt
         state={updater.state}
         currentVersion={updater.currentVersion}
@@ -866,15 +852,11 @@ function App() {
         onDismiss={updater.dismiss}
       />
 
-      {/* The license gate blocks the whole app, so the guide must not stack on top of it
-          (ライセンスゲートはアプリ全体をブロックするため、その上にガイドを重ねない) */}
-      {!license.isModalOpen && (
-        <OnboardingGuide
-          keys={onboarding.keys}
-          isOpen={onboarding.isOpen}
-          onClose={onboarding.close}
-        />
-      )}
+      <OnboardingGuide
+        keys={onboarding.keys}
+        isOpen={onboarding.isOpen}
+        onClose={onboarding.close}
+      />
     </div>
   );
 }

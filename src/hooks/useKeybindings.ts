@@ -131,8 +131,8 @@ export function useKeybindings({
       // (ファジーファインダーが開いている間はナビゲーションをすべて無効にする)
       if (isFuzzyFinderOpen) return;
 
-      // License and updater modals sit on top of the app, so no key should reach navigation
-      // (ライセンス／アップデータのモーダル表示中はキー操作をナビゲーションに通さない)
+      // Updater and guide modals sit on top of the app, so no key should reach navigation
+      // (アップデータ／ガイドのモーダル表示中はキー操作をナビゲーションに通さない)
       if (isBlockingModalOpen) return;
 
       // Navigation is disabled while inline search is in typing mode; confirmed mode allows navigation

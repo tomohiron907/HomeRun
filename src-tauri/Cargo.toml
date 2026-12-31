@@ -2,7 +2,9 @@
 name = "homerun"
 version = "1.1.0"
 description = "A Vim-style file browser built with Tauri"
-authors = []
+authors = ["CrossLayer LLC"]
+license = "MIT"
+repository = "https://github.com/tomohiron907/HomeRun"
 edition = "2021"
 
 [lib]
@@ -30,21 +32,7 @@ toml = "0.8"
 trash = "5"
 nucleo-matcher = "0.3"
 notify-debouncer-mini = "0.4"
-reqwest = { version = "0.13.4", default-features = false, features = ["json", "rustls", "charset"] }
-whoami = "2.1.3"
-# Default features already pull in the v1 API + the platform-native store
-# (デフォルトfeatureにv1 APIとOSネイティブストアが含まれるので追加指定は不要)
-keyring = "4"
 tauri-plugin-process = "2"
-
-[features]
-# Points a *release* build at the Polar sandbox while keeping every other
-# release-only code path intact — above all the macOS Keychain storage, which dev
-# builds never exercise. Without this the Keychain path would first run on a paying
-# customer's Mac. Never pass it to a build that ships (scripts/release.sh does not).
-# (リリースビルドのままPolarのsandboxを向かせるためのfeature。
-#  Keychain保存などリリース専用パスを事前検証する用途。配布ビルドでは絶対に付けない)
-polar-sandbox = []
 
 [profile.release]
 panic = "abort"
