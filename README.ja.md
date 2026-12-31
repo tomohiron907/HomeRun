@@ -24,6 +24,10 @@ HomeRunはメニューバーに常駐します。グローバルホットキー�
 
 macOS 12.0以降。macOSのAPIを使っているため、WindowsとLinuxでは動きません。
 
+## インストール
+
+[最新版をダウンロード](https://homerun.crosslayer.co.jp)してDMGを開き、HomeRunをApplicationsフォルダにドラッグしてください。Appleの署名と公証を受けていて、更新はアプリ内で行えます。
+
 ## ソースからビルドする
 
 Xcode Command Line Tools(`xcode-select --install`)、[Rust](https://rustup.rs)、[Node.js](https://nodejs.org) 18以降が必要です。
