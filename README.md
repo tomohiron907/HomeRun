@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="src-tauri/icons/128x128@2x.png" width="128" alt="HomeRun icon">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/icon-dark.png">
+    <img src="src-tauri/icons/128x128@2x.png" width="128" alt="HomeRun icon">
+  </picture>
 </p>
 
 <h1 align="center">HomeRun</h1>
