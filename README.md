@@ -32,7 +32,7 @@ HomeRun lives in the menu bar. Press a global hotkey to bring it up, go where yo
 
 ### The folders you use most rise to the top
 
-HomeRun remembers which folders you open and how recently. The ones you keep going back to move up the list by themselves, so they are only a key or two away.
+HomeRun remembers which folders you open and how recently. The ones you keep going back to move up the list by themselves, so they are only a key or two away. This is on for your home and Documents folders, and you can turn it on for any other with `sort_by = "frecency"`.
 
 <img src=".github/assets/rank.webp" width="100%" alt="Opening the Projects folder moves it from fourth place to the top of the list">
 
@@ -91,7 +91,7 @@ echo "Resized for web"
 2. Drag HomeRun to Applications and launch it.
 3. Press `cmd+space`.
 
-The app runs on Apple silicon and Intel Macs with macOS 12.0 or later. It is signed and notarized by Apple, and updates itself when you agree to it. HomeRun relies on macOS APIs and does not run on Windows or Linux.
+HomeRun needs macOS 12.0 or later. It is developed and tested on Apple silicon. The download is a universal build that includes Intel, but it has not been tested on an Intel Mac. The app is signed and notarized by Apple, and updates itself when you agree to it. HomeRun relies on macOS APIs and does not run on Windows or Linux.
 
 > [!IMPORTANT]
 > macOS assigns `cmd+space` to Spotlight. Turn that off in System Settings → Keyboard → Keyboard Shortcuts → Spotlight, or choose another key for HomeRun in [the config file](#configuration).
