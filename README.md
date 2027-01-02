@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <a href="https://homerun.crosslayer.co.jp"><img src="https://img.shields.io/badge/Download-for_macOS-2a5bd7?style=for-the-badge&logo=apple&logoColor=white" alt="Download for macOS" height="40"></a>
+  <a href="https://homerun.crosslayer.co.jp"><img src=".github/assets/download.png" alt="Download for macOS" height="48"></a>
 </p>
 
 <p align="center"><a href="README.ja.md">日本語</a> · <a href="#install">Install</a> · <a href="#default-keys">Keys</a> · <a href="#configuration">Configuration</a></p>
