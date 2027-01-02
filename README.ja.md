@@ -1,8 +1,5 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/icon-dark.png">
-    <img src="src-tauri/icons/128x128@2x.png" width="128" alt="HomeRunのアイコン">
-  </picture>
+  <img src="src-tauri/icons/128x128@2x.png" width="128" alt="HomeRunのアイコン">
 </p>
 
 <h1 align="center">HomeRun</h1>
